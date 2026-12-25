@@ -11,7 +11,7 @@ Three-on-three rooftop basketball in the browser. Thirty teams, eight players, f
 | E | Shoot: hold, release in the green. Near the rim: layup or dunk | Jump to block or rebound |
 | R | Pass toward the way you are moving | Steal |
 | Space | Crossover | Switch player |
-| Esc or P / M | Pause / sound | Pause / sound |
+| Esc or P / M / F | Pause / sound / full screen | Pause / sound / full screen |
 
 Right-click and left-click also work for E and R.
 

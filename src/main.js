@@ -12,7 +12,7 @@ import { Figure, makeBall } from './figure.js';
 import { initAudio, sfx, setMuted, isMuted, suspend } from './audio.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const KEYS = [['W A S D', 'Move'], ['E', 'Shoot. Hold, then let go in the green. Near the basket: layup or dunk. On defense: jump to block'], ['R', 'Pass toward the way you are moving. On defense: steal'], ['Space', 'Crossover. On defense: switch player'], ['Shift', 'Sprint'], ['Mouse', 'Right-click also shoots, left-click also passes'], ['Esc or P', 'Pause'], ['M', 'Sound on or off']];
+const KEYS = [['W A S D', 'Move'], ['E', 'Shoot. Hold, then let go in the green. Near the basket: layup or dunk. On defense: jump to block'], ['R', 'Pass toward the way you are moving. On defense: steal'], ['Space', 'Crossover. On defense: switch player'], ['Shift', 'Sprint'], ['Mouse', 'Right-click also shoots, left-click also passes'], ['Esc or P', 'Pause'], ['F', 'Full screen on or off'], ['M', 'Sound on or off']];
 document.querySelector('.keys').innerHTML = KEYS.map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join('');
 
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('rimlight') || '{}'); } catch { /* storage blocked */ }
@@ -148,6 +148,12 @@ addEventListener('pagehide', () => net?.close());
 function pause() { if (mode !== 'play') return; if (net) { iPaused = true; net.send({ k: 'pause' }); } setMode('pause'); }
 function resume() { if (mode !== 'pause' || (net && !iPaused)) return; if (net) net.send({ k: 'resume' }); setMode('play'); }
 
+// ---------- full screen ----------
+const canFull = !!document.fullscreenEnabled, fullBtns = [...document.querySelectorAll('.full')];
+fullBtns.forEach((b) => { b.hidden = !canFull; b.onclick = toggleFull; });
+function toggleFull() { if (canFull) (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); }
+document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; fullBtns.forEach((b) => (b.textContent = on ? 'Exit full screen' : 'Full screen')); if (!on) pause(); }); // Esc leaves full screen, so pause too
+
 // ---------- input ----------
 const down = new Set(); let shootHeld = false; const edge = { shoot: false, pass: false, cross: false, swap: false };
 function clearInput() { down.clear(); shootHeld = false; for (const k in edge) edge[k] = false; }
@@ -155,6 +161,7 @@ addEventListener('keydown', (e) => {
   if (e.metaKey || (e.ctrlKey && (mode !== 'play' || e.code === 'KeyR'))) return;
   if (e.code === 'KeyM' && !e.repeat && e.target.tagName !== 'INPUT') mute(); if (e.target.tagName === 'INPUT' && e.code !== 'Escape') return;
   if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (mode === 'play') pause(); else if (mode === 'pause') resume(); else if (!$('cbox').hidden) closeCode(); else if (!$('lobby').hidden) $('lback').click(); return; }
+  if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey) toggleFull();
   if (mode !== 'play') return;
   if (/^(Key[WASDER]|Space|Arrow|Shift)/.test(e.code)) e.preventDefault();
   if (e.repeat) return; down.add(e.code); if (e.code === 'Space') edge.cross = true; if (e.code === 'KeyE') { edge.shoot = true; shootHeld = true; } if (e.code === 'KeyR') edge.pass = true;
@@ -228,7 +235,7 @@ function camera(dt) {
   const b = sim.ball, narrow = clamp(1.65 / cam.aspect, 1, 2.1);
   if (mode === 'title') { const a = t * 0.05; wantP.set(Math.sin(a) * 9, 3.1, 14); wantL.set(b.x * 0.4, 2.6, -1); }
   else if (mode === 'select') { const off = cam.aspect > 1 ? -0.25 : -0.3; wantP.set(off, 1.5, 6.1); wantL.set(off, 0.88, 0); }
-  else { const tx = clamp(b.x + sim.dir(sim.poss) * 1.6, -8.4, 8.4); camX += (tx - camX) * Math.min(1, dt * 2.6); camZ += (clamp(b.z, -5, 5) * 0.16 - camZ) * Math.min(1, dt * 2); wantP.set(camX * 0.86, 8.4 * narrow, camZ + 16.9 * narrow); wantL.set(camX, 1.15, camZ - 0.7); }
+  else { const tx = clamp(b.x + sim.dir(sim.poss) * 1.6, -8.4, 8.4); camX += (tx - camX) * Math.min(1, dt * 2.6); camZ += (clamp(b.z, -5, 5) * 0.16 - camZ) * Math.min(1, dt * 2); wantP.set(camX * 0.86, 9.7 * narrow, camZ + 19.8 * narrow); wantL.set(camX, 1.15, camZ - 0.7); }
   const k = prevMode !== mode && (mode === 'select' || prevMode === 'select' || prevMode === '') ? 1 : Math.min(1, dt * 7); prevMode = mode;
   camP.lerp(wantP, k); look.lerp(wantL, k); cam.position.copy(camP); if (shake > 0) { shake -= dt; const s = Math.max(0, shake) * 0.35; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; } cam.lookAt(look);
 }

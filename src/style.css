@@ -8,8 +8,8 @@ button:hover{background:#ffffff33}button:focus-visible{outline:3px solid var(--c
 .go{background:var(--gold);color:var(--ink);font:800 24px/1 var(--dis);padding:15px 26px}.go:hover{background:#ffcf67}
 h1,h2{font-family:var(--dis);font-weight:900;line-height:.86;letter-spacing:-.01em}
 .screen{position:absolute;inset:0}
-#title{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:20px;padding:clamp(24px,6vw,84px);background:linear-gradient(0deg,#141826ee 0,#14182699 38%,#14182600 72%)}
-#title[hidden]{display:none}#title h1{font-size:clamp(84px,19vw,290px);margin-left:-.03em}#title p{font-size:20px;max-width:34ch}
+#title{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:20px;padding:clamp(20px,4vh,48px) 6vw;background:linear-gradient(0deg,#141826ee 0,#14182699 38%,#14182600 72%)}
+#title[hidden]{display:none}#title h1{font-size:min(27.4vw,58vh);margin-left:-.03em;white-space:nowrap}#title p{font-size:20px;max-width:34ch}
 #select{background:linear-gradient(90deg,#141826e8 0,#141826b0 32%,#14182600 58%),linear-gradient(0deg,#141826 0,#14182600 38%)}
 #card{position:absolute;left:clamp(20px,5vw,72px);top:clamp(18px,5vh,56px);width:min(430px,46vw)}
 #card h2{font-size:clamp(46px,min(7vw,11vh),104px);margin:4px 0 10px}#card .role{color:var(--gold);font-weight:600;font-size:18px}
@@ -59,3 +59,4 @@ fieldset{border:0;padding:0;display:flex;gap:4px}legend{font-size:14px;margin-bo
 #cin{width:260px;font:800 24px/1 var(--dis);letter-spacing:.08em;text-transform:uppercase;padding:14px 12px;border:0;border-radius:6px;background:var(--cream);color:var(--ink);user-select:text;-webkit-user-select:text}#cmsg{min-height:1.5em;margin-top:8px}
 @media(max-width:820px){#roster.nine{grid-template-columns:repeat(5,1fr)}}
 #cbox{z-index:6;background:#141826ee;pointer-events:auto}#locktile b{display:grid;place-items:center;height:clamp(48px,9.5vh,96px);margin-bottom:8px;font:900 48px/1 var(--dis);color:var(--gold)}
+#me{left:16px;bottom:16px;padding:12px 16px;background:#141826e6;border-radius:8px;text-shadow:none}#me .bar{background:#ffffff26}
