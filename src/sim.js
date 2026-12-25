@@ -154,7 +154,7 @@ export class Sim {
   finishDunk(p) {
     const b = this.ball; p.released = true; p.shotThree = false;
     const blocker = this.foes(p).find((o) => o.state === 'jump' && o.y > 0.2 && hyp(o.x - p.x, o.z - p.z) < 1.25);
-    if (blocker && this.rng() < 0.15 + 0.005 * blocker.d.r.def) { p.stats.fga++; this.block(blocker, p); return; }
+    if (blocker && !p.d.noBlock && this.rng() < 0.15 + 0.005 * blocker.d.r.def) { p.stats.fga++; this.block(blocker, p); return; }
     p.stats.fga++;
     b.x = this.hoopX(p.team); b.z = 0; b.y = RIM_Y; b.vx = b.vz = 0; b.vy = -5;
     this.basket(p, 2, 'dunk');
@@ -230,7 +230,7 @@ export class Sim {
     const h = this.ball.holder;
     if (!h || h.team === p.team || h.y > 0.15 || this.phase !== 'live') return;
     const b = this.ball, d = hyp(b.x - p.x, b.z - p.z);
-    if (d > 1.45 || h.state === 'dunk' || h.state === 'layup') return;
+    if (d > 1.45 || h.state === 'dunk' || h.state === 'layup' || (h.d.noBlock && h.state === 'shoot')) return;
     p.heading = Math.atan2(h.x - p.x, h.z - p.z);
     const k = clamp(0.2 + 0.0055 * (p.d.r.def - h.d.r.hnd * 0.75), 0.05, 0.5) * (this.isUser(p) ? 1.25 : 0.8);
     if (this.rng() < k) { h.state = 'stun'; h.t = h.stunT = 0.45; h.streak = 0; p.stats.stl++; p.state = 'move'; this.emit('steal', { p, on: h }); this.gain(p, 'steal'); }
@@ -496,7 +496,7 @@ export class Sim {
     }
     if (b.shot) {
       const s = b.shot; s.age += dt;
-      if (s.age < 0.4 && b.vy > -1) for (const o of this.foes(s.p)) {
+      if (s.age < 0.4 && b.vy > -1 && !s.p.d.noBlock) for (const o of this.foes(s.p)) {
         if (o.y < 0.12 || s.tried.has(o) || hyp(o.x - b.x, o.z - b.z) > 0.72 || b.y > o.y + o.d.h * 1.32) continue;
         s.tried.add(o); if (this.rng() < 0.06 + 0.005 * o.d.r.def) { this.block(o, s.p); return; }
       }
