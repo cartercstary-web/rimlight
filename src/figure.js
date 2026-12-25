@@ -1,20 +1,45 @@
 // Procedural player: every limb is placed by two-bone IK, so hands really meet the ball.
 import * as THREE from 'three';
+import { skinById } from './skins.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const cyl = (a, b) => { const g = new THREE.CylinderGeometry(b, a, 1, 14, 1); return g; };
 const mix = (a, b, t) => a + (b - a) * t, cl = (v) => Math.max(0, Math.min(1, v));
 
-function numberTex(num, team) {
+function numberTex(num, team, ringed) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-  g.fillStyle = team.text; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 104px "Big Shoulders Display"'; g.fillText(num, 64, 70);
+  g.fillStyle = team.text; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 104px "Big Shoulders Display"'; if (ringed) { g.lineWidth = 16; g.lineJoin = 'round'; g.strokeStyle = team.main; g.strokeText(num, 64, 70); } g.fillText(num, 64, 70);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+const dice = (a) => () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
+// Jersey patterns, always in the team's own colours. The canvas wraps once around the body.
+const jerseyTex = (kind, team) => canvas(512, 256, (g) => {
+  const r = dice(77), poly = (p) => { g.beginPath(); p.forEach(([x, y]) => g.lineTo(x, y)); g.fill(); };
+  g.fillStyle = team.main; g.fillRect(0, 0, 512, 256); g.fillStyle = g.strokeStyle = team.trim;
+  if (kind === 'stripes') for (let x = 0; x < 512; x += 64) g.fillRect(x, 0, 22, 256);
+  if (kind === 'pin') for (let x = 0; x < 512; x += 32) g.fillRect(x, 0, 4, 256);
+  if (kind === 'camo') for (let i = 0; i < 46; i++) { g.globalAlpha = 0.3 + r() * 0.35; g.beginPath(); const x = r() * 512, y = r() * 256; for (let j = 0; j < 4; j++) g.ellipse(x + r() * 40, y + r() * 26, 14 + r() * 20, 8 + r() * 12, r() * 3, 0, 7); g.fill(); }
+  if (kind === 'bolt') for (let x = 0; x < 512; x += 128) poly([[x + 70, 10], [x + 22, 140], [x + 56, 140], [x + 34, 246], [x + 104, 108], [x + 68, 108], [x + 98, 10]]);
+  if (kind === 'flame') for (const [h, c] of [[170, '#e8321a'], [120, '#ff8a1f'], [70, '#ffd84a']]) { g.fillStyle = c; g.beginPath(); g.moveTo(0, 256); for (let x = 0; x <= 512; x += 32) { g.quadraticCurveTo(x + 6, 256 - h * 0.3, x + 16, 256 - h * (0.7 + ((x / 32) % 3) * 0.15)); g.quadraticCurveTo(x + 22, 256 - h * 0.3, x + 32, 256 - h * 0.25); } g.lineTo(512, 256); g.fill(); }
+  if (kind === 'shards') for (let i = 0; i < 34; i++) { g.globalAlpha = 0.25 + r() * 0.4; g.fillStyle = r() < 0.5 ? '#dff6ff' : team.trim; const x = r() * 512, y = r() * 256, s = 14 + r() * 34; poly([[x, y - s], [x + s * 0.4, y], [x, y + s], [x - s * 0.4, y]]); }
+  if (kind === 'torn') { g.fillStyle = '#5c7a45'; for (let i = 0; i < 15; i++) { const x = r() * 512, y = r() * 256; poly([[x, y], [x + 34, y + 6], [x + 14, y + 12], [x + 40, y + 24], [x - 4, y + 19]]); } g.fillStyle = 'rgba(40,30,15,.28)'; for (let i = 0; i < 40; i++) g.fillRect(r() * 512, r() * 256, 10 + r() * 24, 5 + r() * 9); }
+  if (kind === 'panels') { g.lineWidth = 5; for (let x = 0; x < 512; x += 128) { g.strokeRect(x + 10, 24, 108, 90); g.strokeRect(x + 10, 134, 108, 90); for (const [a, b] of [[20, 36], [108, 36], [20, 212], [108, 212]]) { g.beginPath(); g.arc(x + a, b, 5, 0, 7); g.fill(); } } }
+  if (kind === 'dots') for (let i = 0; i < 120; i++) { g.globalAlpha = 0.4 + r() * 0.6; g.beginPath(); g.arc(r() * 512, r() * 256, 1.5 + r() * 5, 0, 7); g.fill(); }
+});
+const starTex = () => canvas(256, 256, (g) => {
+  const r = dice(31); g.fillStyle = '#1a1147'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 16; i++) { const x = r() * 256, y = r() * 256, s = 30 + r() * 50, q = g.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, ['#b13cff', '#2f6bff', '#ff4fb0'][i % 3] + 'b0'); q.addColorStop(1, '#1a114700'); g.fillStyle = q; g.fillRect(0, 0, 256, 256); }
+  g.fillStyle = '#ffffff'; for (let i = 0; i < 90; i++) { g.beginPath(); g.arc(r() * 256, r() * 256, 0.6 + r() * 1.9, 0, 7); g.fill(); }
+});
+
 export class Figure {
-  constructor(d, team) {
+  constructor(d, team, skinId) {
+    const K = skinById(skinId);
     this.d = d; this.s = d.h / 1.95; this.w = d.build; this.run = Math.random() * 6; this.cheer = 0; this.k = {};
     const root = this.root = new THREE.Group(), M = (c, o) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.72, ...o });
-    const skin = M(d.skin, { roughness: 0.58 }), jersey = M(team.main), trim = M(team.trim), hair = M(d.hairColor, { roughness: 0.95 }), shoe = M(d.shoe), dark = M('#15161f'), white = M('#fffaf0');
+    const glow = (c) => (c ? { emissive: c, emissiveIntensity: 0.7 } : {}), stars = K.bodyTex ? starTex() : null;
+    const skin = M(K.body || d.skin, { roughness: 0.58, ...(K.bodyMat || {}), ...(stars ? { map: stars, emissive: '#ffffff', emissiveMap: stars, emissiveIntensity: 0.55 } : {}) }), jersey = K.pattern ? M('#ffffff', { map: jerseyTex(K.pattern, team) }) : M(team.main), trim = M(team.trim), hair = M(K.hair || d.hairColor, { roughness: 0.95, ...glow(K.hairGlow) }), shoe = M(K.shoe || d.shoe, glow(K.shoeGlow)), dark = K.eyes ? M(K.eyes, { emissive: K.eyes, emissiveIntensity: 1 }) : M('#15161f'), white = M('#fffaf0'), eyeW = K.eyes ? M('#1b1d26') : white;
     const add = (g, m, par = root) => { const x = new THREE.Mesh(g, m); x.castShadow = true; par.add(x); return x; };
     const ball = (r, m, par) => add(new THREE.SphereGeometry(r, 14, 12), m, par);
     // torso group (origin at the hips)
@@ -25,27 +50,28 @@ export class Figure {
     const shorts = add(new THREE.CylinderGeometry(0.195, 0.215, 0.17, 18), jersey, T); shorts.scale.set(1.08 * this.w, 1, 0.86); shorts.position.y = -0.1;
     const col = add(new THREE.TorusGeometry(0.085, 0.018, 8, 20), trim, T); col.rotation.x = Math.PI / 2 + 0.2; col.position.set(0, 0.555, 0.012);
     add(new THREE.CylinderGeometry(0.058, 0.07, 0.16, 12), skin, T).position.y = 0.6;
-    const nm = new THREE.MeshStandardMaterial({ map: numberTex(d.num, team), transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 });
+    const nm = new THREE.MeshStandardMaterial({ map: numberTex(d.num, team, !!K.pattern), transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 });
     for (const s of [1, -1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.215 * this.w, 0.215 * this.w, 0.27, 12, 1, true, -0.6, 1.2), nm); p.scale.z = 0.69; p.position.y = 0.31; if (s < 0) p.rotation.y = Math.PI; T.add(p); }
     // head
     const H = this.head = new THREE.Group(); H.position.y = 0.79; T.add(H);
     const sk = ball(0.125, skin, H); sk.scale.set(0.92, 1.14, 1); const jaw = ball(0.09, skin, H); jaw.position.set(0, -0.075, 0.025); jaw.scale.set(0.95, 0.75, 1);
     const nose = ball(0.018, skin, H); nose.position.set(0, -0.012, 0.127); nose.scale.set(0.9, 1.3, 1);
     for (const s of [-1, 1]) {
-      const e = ball(0.019, white, H); e.position.set(s * 0.043, 0.022, 0.107); e.scale.z = 0.5; const p = ball(0.0105, dark, H); p.position.set(s * 0.042, 0.021, 0.116); p.scale.z = 0.5;
+      const e = ball(0.019, eyeW, H); e.position.set(s * 0.043, 0.022, 0.107); e.scale.z = 0.5; const p = ball(0.0105, dark, H); p.position.set(s * 0.042, 0.021, 0.116); p.scale.z = 0.5;
       const br = add(new THREE.BoxGeometry(0.042, 0.009, 0.012), hair, H); br.position.set(s * 0.043, 0.053, 0.115); br.rotation.z = -s * 0.1; const ear = ball(0.025, skin, H); ear.position.set(s * 0.115, 0, 0); ear.scale.x = 0.5;
     }
     const mouth = add(new THREE.BoxGeometry(0.045, 0.007, 0.01), M('#5e2a26'), H); mouth.position.set(0, -0.062, 0.112);
     this.addHair(d.hair, hair, H, ball, add);
     if (d.extra === 'beard') { const b = add(new THREE.SphereGeometry(0.099, 16, 10, 0, Math.PI, Math.PI * 0.5, Math.PI * 0.5), hair, H); b.position.set(0, -0.065, 0.022); b.scale.set(1, 0.85, 1.02); }
     if (d.extra === 'headband') { const b = add(new THREE.CylinderGeometry(0.127, 0.127, 0.032, 22, 1, true), M(d.shoe, { side: 2 }), H); b.position.y = 0.066; b.scale.set(0.95, 1, 1.03); b.rotation.x = -0.1; }
+    if (K.extra === 'antenna') { const m = M('#5a6675', { metalness: 0.5, roughness: 0.3 }), a = add(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 8), m, H); a.position.set(0.07, 0.2, 0); const b = ball(0.024, dark, H); b.position.set(0.07, 0.29, 0); for (const s of [-1, 1]) { const e = add(new THREE.CylinderGeometry(0.036, 0.036, 0.03, 14), m, H); e.rotation.z = Math.PI / 2; e.position.set(s * 0.122, 0, 0); } }
     // limbs
-    const sleeve = M(team.trim);
+    const sleeve = M(team.trim), knee = M('#15161f');
     this.arm = [-1, 1].map((s) => ({ s, sh: ball(0.068, skin), up: add(cyl(0.056, 0.046), skin), el: ball(0.046, s < 0 && d.extra === 'sleeve' ? sleeve : skin), lo: add(cyl(0.045, 0.033), s < 0 && d.extra === 'sleeve' ? sleeve : skin), ha: ball(0.052, skin), h: V(s * 0.3, 0.9, 0.1) }));
     this.leg = [-1, 1].map((s) => {
       const f = new THREE.Group(); root.add(f); const sh = add(new THREE.CapsuleGeometry(0.052, 0.17, 5, 12), shoe, f); sh.rotation.x = Math.PI / 2; sh.position.set(0, 0.01, 0.055); sh.scale.set(1, 1, 0.92);
       const sole = add(new THREE.BoxGeometry(0.1, 0.028, 0.27), white, f); sole.position.set(0, -0.04, 0.055); const sock = add(new THREE.CylinderGeometry(0.043, 0.045, 0.13, 12), white, f); sock.position.set(0, 0.09, -0.02);
-      return { s, up: add(cyl(0.082, 0.062), skin), shorts: add(cyl(0.098, 0.125), jersey), hem: add(cyl(0.13, 0.13), trim), kn: ball(0.062, s < 0 && d.extra === 'knee' ? dark : skin), lo: add(cyl(0.06, 0.04), skin), f, p: V(s * 0.12, 0.06, 0) };
+      return { s, up: add(cyl(0.082, 0.062), skin), shorts: add(cyl(0.098, 0.125), jersey), hem: add(cyl(0.13, 0.13), trim), kn: ball(0.062, s < 0 && d.extra === 'knee' ? knee : skin), lo: add(cyl(0.06, 0.04), skin), f, p: V(s * 0.12, 0.06, 0) };
     });
     root.scale.setScalar(this.s);
   }
@@ -121,7 +147,7 @@ export class Figure {
       A.sh.position.copy(S); this.seg(A.up, S, e); A.el.position.copy(e); this.seg(A.lo, e, h); A.ha.position.copy(h);
     });
   }
-  dispose() { this.root.removeFromParent(); this.root.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); }
+  dispose() { this.root.removeFromParent(); this.root.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.emissiveMap?.dispose(); o.material.dispose(); } }); }
 }
 export function makeBall() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#e2702b'; g.fillRect(0, 0, 512, 256);

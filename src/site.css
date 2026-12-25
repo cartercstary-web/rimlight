@@ -22,3 +22,4 @@ footer{background:var(--ink);color:var(--cream);padding:44px var(--x);display:fl
 @media(max-width:640px){.keys{grid-template-columns:1fr}.keys .big{align-items:flex-start;gap:20px}.big kbd{width:84px;height:84px;font-size:54px;flex:none}.wall{grid-template-columns:repeat(2,1fr)}.court canvas{height:62vw}.btn{font-size:21px;padding:15px 20px}}
 @media(hover:none) and (pointer:coarse){.pitch .touch{display:block}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.coins{margin-top:clamp(28px,4vw,52px);font-size:20px;max-width:58ch;font-weight:600}
