@@ -16,8 +16,11 @@ const synced = (r, d) => mark({ name: r.name, rev: r.rev, admin: +r.admin || 0, 
 /** A new account starts with whatever you have already earned in this browser. */
 export async function signUp(name, pass) { const data = collect(), r = await ask({ do: 'signup', name, pass, data, code: text(CODE) || undefined }); if (r.ok) { localStorage.removeItem(CODE); synced(r, data); } return r; }
 /** Logging in brings your own progress. Whatever a guest had here is set aside, and comes back when you log out. */
-export async function logIn(name, pass) {
-  const r = await ask({ do: 'login', name, pass }); if (!r.ok) return r;
+export const logIn = async (name, pass) => enter(await ask({ do: 'login', name, pass }));
+/** A forgotten password: the recovery code sets a new one. The username and its progress stay the same. */
+export const reset = async (name, recovery, pass) => enter(await ask({ do: 'reset', name, recovery, pass }));
+function enter(r) {
+  if (!r.ok) return r;
   let d = r.data; if (who && who.name === r.name) d = merge(r.data, collect()); else if (!who) { const g = {}; for (const k of ALL) if (text(k) !== null) g[k] = text(k); put(GUEST, g); }
   wipe(); fill(d); synced(r, r.data); return r;
 }

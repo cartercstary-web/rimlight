@@ -1,5 +1,5 @@
 // Accounts: a username, a scrambled password and saved progress. No emails or real names are ever asked for.
-import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto';
+import { randomBytes, randomInt, scrypt, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { checkCode } from '../src/unlock.js';
 const slow = promisify(scrypt), sha = (s) => createHash('sha256').update(s).digest('hex');
@@ -12,6 +12,9 @@ const nameOk = (n) => typeof n === 'string' && /^[A-Za-z0-9_]{3,16}$/.test(n), p
 // The game maker's username always has everything: Admin, every skin, every star and a billion game coins. Stored scrambled, like the codes.
 const MAKER = '772c9bf7563a90a2539242038f9e508a972d267465c28bfbb7a9edd9ed3119dd', levelOf = (u) => (sha(`name:${u.name.toLowerCase()}`) === MAKER ? 2 : u.admin || 0);
 const key = (n) => `user:${n.toLowerCase()}`;
+// The recovery code is the only way back in after a forgotten password, since no email is kept. Only a scrambled copy is stored.
+const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', plain = (c) => String(c || '').slice(0, 40).toUpperCase().replace(/[^A-Z0-9]/g, '');
+const secure = async (u, pass) => { const code = Array.from({ length: 12 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); u.salt = randomBytes(16).toString('hex'); u.hash = await scramble(pass, u.salt); u.rec = await scramble(code, u.salt); return code.match(/.{4}/g).join('-'); };
 /** Keeps only the four known parts of a save, and only when small enough. */
 function tidy(d) { if (!d || typeof d !== 'object') return null; const o = {}; for (const k of PARTS) if (d[k] && typeof d[k] === 'object') o[k] = d[k]; return JSON.stringify(o).length <= MAX ? o : null; }
 const view = (u) => ({ ok: true, name: u.name, rev: u.rev, data: u.data, admin: levelOf(u) });
@@ -23,13 +26,22 @@ export async function account(req, store, now = Date.now()) {
   const start = (u) => { const t = randomBytes(24).toString('hex'); u.sessions = [...(u.sessions || []).filter((s) => now - s.at < KEEP * 1000).slice(-9), { h: sha(t), at: now }]; return `${u.name.toLowerCase()}.${t}`; };
   const [who, token] = session.split('.'), signedIn = (u) => !!token && (u.sessions || []).some((s) => s.h === sha(token) && now - s.at < KEEP * 1000);
 
-  if (b.do === 'signup' || b.do === 'login' || b.do === 'delete') { if (await store.hit(`ip:${sha(String(req.ip)).slice(0, 24)}:${Math.floor(now / WAIT)}`, 120) > 30) return NO(429, 'Too many tries. Wait one minute, then try again.'); }
+  if (['signup', 'login', 'delete', 'reset'].includes(b.do)) { if (await store.hit(`ip:${sha(String(req.ip)).slice(0, 24)}:${Math.floor(now / WAIT)}`, 120) > 30) return NO(429, 'Too many tries. Wait one minute, then try again.'); }
   if (b.do === 'signup') {
     if (!nameOk(b.name)) return NO(400, 'Usernames are 3 to 16 letters, numbers or underscores.'); if (!passOk(b.pass)) return NO(400, 'Passwords need at least 8 characters.');
     if (b.pass.toLowerCase() === b.name.toLowerCase()) return NO(400, 'Your password can\'t be your username.');
     const level = b.code ? await checkCode(b.code) : 0;
-    const salt = randomBytes(16).toString('hex'), u = { name: b.name, salt, hash: await scramble(b.pass, salt), rev: 1, data: tidy(b.data) || {}, made: now, fails: 0 }; u.admin = level;
-    const cookie = start(u); return (await store.create(key(b.name), JSON.stringify(u))) ? { status: 200, cookie, body: view(u) } : NO(409, 'That username is taken. Try another one.');
+    const u = { name: b.name, rev: 1, data: tidy(b.data) || {}, made: now, fails: 0 }; u.admin = level; const recovery = await secure(u, b.pass);
+    const cookie = start(u); return (await store.create(key(b.name), JSON.stringify(u))) ? { status: 200, cookie, body: { ...view(u), recovery } } : NO(409, 'That username is taken. Try another one.');
+  }
+  if (b.do === 'reset') { // a new password for the same username, with all its progress; every other device is logged out
+    const bad = NO(401, 'That username or recovery code is not right.'); if (!nameOk(b.name)) return bad; if (!passOk(b.pass)) return NO(400, 'Passwords need at least 8 characters.'); if (b.pass.toLowerCase() === b.name.toLowerCase()) return NO(400, 'Your password can\'t be your username.');
+    const raw = await store.get(key(b.name)), code = plain(b.recovery); if (!raw) { await scramble(code, '00'.repeat(16)); return bad; }
+    return (await change(key(b.name), async (u) => {
+      if (u.lock > now) return NO(429, 'Too many wrong tries. Wait one minute, then try again.');
+      if (!u.rec || !same(await scramble(code, u.salt), u.rec)) { u.fails = (u.fails || 0) + 1; if (u.fails >= TRIES) { u.lock = now + WAIT; u.fails = 0; } return { ...bad, write: true }; }
+      const recovery = await secure(u, b.pass); u.sessions = []; u.fails = 0; delete u.lock; const cookie = start(u); return { status: 200, cookie, body: { ...view(u), recovery }, write: true };
+    })) || bad;
   }
   if (b.do === 'login' || b.do === 'delete') {
     const bad = NO(401, 'That username or password is not right.'); if (!nameOk(b.name) || !passOk(b.pass)) return bad;

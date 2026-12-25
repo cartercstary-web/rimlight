@@ -162,3 +162,4 @@ html,body{touch-action:manipulation;-webkit-touch-callout:none;overscroll-behavi
 .touch #opts .menu{background:#2b3350}@media(min-width:821px) and (max-width:1100px){#opts{gap:9px}#opts fieldset button{padding:11px 6px;font-size:14px;white-space:nowrap}#opts .menu{padding:0 9px;font-size:14px}#opts #start{padding-left:12px;padding-right:12px;font-size:21px}}
 #boss{font:900 19px/1 var(--dis);letter-spacing:.08em;color:#fff3c4;white-space:nowrap;text-shadow:0 0 3px #141826,0 0 6px #ffb52e,0 0 14px #ff9a1f,0 0 26px #ff8a00;animation:boss 1.6s ease-in-out infinite alternate}#boss[hidden]{display:none}
 @keyframes boss{to{color:#fff;text-shadow:0 0 3px #141826,0 0 9px #ffd25e,0 0 22px #ffae2b,0 0 40px #ff8a00}}@media(prefers-reduced-motion:reduce){#boss{animation:none}}
+#acode{display:block;font:900 clamp(38px,9vw,72px)/1.1 var(--dis);letter-spacing:.05em;color:var(--gold);margin:16px 0 4px;white-space:nowrap;user-select:all;-webkit-user-select:all}
