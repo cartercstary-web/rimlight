@@ -32,3 +32,15 @@ console.log('Unblockable OK', JSON.stringify({ admin: c, juno: r }));
 // The ball cannot be knocked loose during the shot, though it can still be stolen off the dribble.
 const strip = (id, state) => { let n = 0; for (let k = 1; k <= 200; k++) { const s = new Sim({ home: [id, 'cole', 'dez'], away: ['rook', 'mika', 'priya'], rng: seeded(k * 77) }), [u, , , o] = s.players; s.phase = 'live'; Object.assign(u, { x: 0, z: 0, state }); Object.assign(o, { x: 0.6, z: 0, state: 'move', stealCool: 0 }); s.ball.holder = u; s.ball.x = s.ball.z = 0; s.trySteal(o); if (s.ball.holder === o) n++; } return n; };
 assert.equal(strip('admin', 'shoot'), 0); assert(strip('admin', 'move') > 0); assert(strip('juno', 'shoot') > 0);
+// Admin's teammates never miss either, on whichever side Admin plays. The other team still can.
+const tally = (side) => {
+  const n = [0, 0], made = [0, 0], a = ['cole', 'admin', 'dez'], b = ['rook', 'mika', 'priya'];
+  for (let k = 1; k <= 260; k++) for (const team of [0, 1]) {
+    const s = new Sim({ home: side ? b : a, away: side ? a : b, online: true, rng: seeded(k * 131 + team) }), u = s.players[team * 3], i = s.inputs[team], dir = team ? -1 : 1, x = -11 + (k % 12) * 2;
+    s.phase = 'live'; s.players.forEach((p, j) => { p.x = -dir * 12 + j * 0.1; p.z = 6; }); u.x = dir * x; u.z = (k % 7) - 3; if (x < -6) s.players.forEach((p) => { if (p !== u) p.x = dir * 9; }); s.poss = team; s.ball.holder = u; s.ball.state = 'held'; i.shoot = i.shootHeld = true; let done = '';
+    for (let t = 0; t < 6 && !done; t += 1 / 120) { s.step(1 / 120); if (t > (k % 5) * 0.15) { i.shootHeld = false; i.relT = i.relT ?? 0; } for (const e of s.events.splice(0)) if (e.type === 'block') done = 'block'; else if (e.type === 'score' && e.p === u) { done = 'in'; assert(e.pts < 4, 'teammates score normal points'); } if (!done && s.phase !== 'live') done = 'out'; if (!done && u.released && s.ball.holder) done = 'miss'; }
+    if (done !== 'block') { n[team]++; if (done === 'in') made[team]++; }
+  }
+  return { n, made };
+};
+for (const side of [0, 1]) { const { n, made } = tally(side); assert(n[side] > 150); assert.equal(made[side], n[side], 'every teammate shot goes in'); assert(made[1 - side] < n[1 - side] * 0.8, 'the other team can miss'); console.log('Team OK', JSON.stringify({ adminSide: side, shots: n, made })); }

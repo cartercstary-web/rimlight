@@ -20,6 +20,7 @@ export class Sim {
     this.diff = [demo ? DIFF.pro : DIFF.pro, DIFF[difficulty]];
     this.players = [];
     [home, away].forEach((ids, team) => ids.forEach((id, idx) => this.players.push(this.makePlayer(boosted(byId(id), boosts[team]), team, idx))));
+    this.sure = [0, 1].map((t) => this.players.some((p) => p.team === t && p.d.neverMiss)); // Admin's whole team never misses
     this.score = [0, 0]; this.q = 1; this.clock = quarter; this.shotClock = 24;
     this.events = []; this.time = 0; this.poss = 0; this.byQ = [[], []];
     this.ball = { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, state: 'loose', holder: null, noGrab: 0, spin: 0 };
@@ -95,7 +96,7 @@ export class Sim {
     return b * (1 - 0.55 * c);
   }
   window(p) {
-    if (p.d.allGreen) return 1; // the whole meter is green
+    if (p.d.allGreen || this.sure[p.team]) return 1; // the whole meter is green
     const r = this.isThree(p) ? p.d.r.three : p.d.r.mid;
     return 0.026 + 0.00038 * r + (p.streak >= 3 ? 0.02 : 0);
   }
@@ -128,12 +129,12 @@ export class Sim {
   releaseJumper(p, at = p.t) {
     const err = at - IDEAL, w = this.window(p), c = this.contest(p);
     let grade, k = this.makeProb(p, c);
-    if (p.tap && !p.d.allGreen) { grade = 'ok'; }
+    if (p.tap && !p.d.allGreen && !this.sure[p.team]) { grade = 'ok'; }
     else if (Math.abs(err) <= w) { grade = 'perfect'; k = Math.min(0.98, k + 0.52 * (1 - 0.7 * c)); if (this.hoopDist(p) > 9) k *= 0.55; }
     else if (Math.abs(err) <= w * 2.4) { grade = 'good'; k *= 1.22; }
     else { grade = err < 0 ? 'early' : 'late'; k *= 0.45; }
     p.released = true; p.rel = p.t; p.grade = grade;
-    const make = this.rng() < k || !!p.d.neverMiss, hx = this.hoopX(p.team), d = this.hoopDist(p), T = 0.76 + d * 0.056;
+    const make = this.rng() < k || this.sure[p.team], hx = this.hoopX(p.team), d = this.hoopDist(p), T = 0.76 + d * 0.056;
     const a = Math.atan2(-p.z, hx - p.x);
     let ox = 0, oz = 0;
     if (make) { ox = (this.rng() - 0.5) * 0.1; oz = (this.rng() - 0.5) * 0.1; }
@@ -145,7 +146,7 @@ export class Sim {
     this.emit('shot', { p, grade, contest: c, user: this.isUser(p) });
   }
   finishLayup(p) {
-    const c = Math.max(p.fc, this.contest(p)), make = this.rng() < (0.72 + 0.0026 * p.d.r.fin) * (1 - 0.5 * c) || !!p.d.neverMiss;
+    const c = Math.max(p.fc, this.contest(p)), make = this.rng() < (0.72 + 0.0026 * p.d.r.fin) * (1 - 0.5 * c) || this.sure[p.team];
     const hx = this.hoopX(p.team), a = this.rng() * 6.28, m = make ? 0.03 : 0.26 + this.rng() * 0.08;
     p.shotThree = false; p.released = true;
     this.launch(p, make, 0.62, hx + Math.cos(a) * m, Math.sin(a) * m);
