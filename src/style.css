@@ -73,3 +73,17 @@ fieldset{border:0;padding:0;display:flex;gap:4px}legend{font-size:14px;margin-bo
 #bottom{padding:8px 16px 14px;gap:10px;align-content:start}#roster,#roster.nine{gap:5px}#roster button{font-size:13px;padding-bottom:6px}#roster canvas,#locktile b{height:40px;margin-bottom:4px}#locktile b{font-size:32px}
 #opts{gap:10px 14px}fieldset button{padding:9px 10px;font-size:14px}legend{margin-bottom:3px}#online,#opts #start{height:46px;padding:0 16px;margin-left:0;flex:1}#opts .go{font-size:21px}}
 @media(max-width:820px){#roster canvas,#locktile b{height:clamp(40px,calc(40px + (100vh - 690px)*.24),92px);object-fit:contain}#teams button{height:clamp(28px,calc(28px + (100vh - 690px)*.07),44px)}}
+/* Bars and blocks around the game instead of on top of it */
+#gl,#world{right:0}#title{top:auto;padding:clamp(12px,2.4vh,26px) 6vw clamp(16px,3.4vh,34px);gap:clamp(20px,5vh,46px);background:var(--ink)}#title h1{line-height:.8}
+.under{display:flex;flex-wrap:wrap;gap:14px 40px;align-items:center;justify-content:space-between;width:100%}#title p{max-width:46ch;font-size:18px}
+#topbar,#botbar{position:absolute;left:0;right:0;background:var(--ink);display:flex;align-items:center}#topbar{top:0;height:66px;justify-content:center}#botbar{bottom:0;height:78px;padding:0 24px;gap:32px;justify-content:space-between}
+#bug{position:static;transform:none;height:50px}#sc{position:static;transform:none;display:grid;place-items:center;min-width:52px;margin-left:8px;font-size:26px;background:#2b3350}.t1{border-radius:0 8px 8px 0}
+#me{position:static;padding:0;background:none;width:min(300px,42%);flex:none}#mename{font-size:28px;white-space:nowrap}#me .bar{margin:8px 0 0}
+#say{flex:1;text-align:right;min-width:0}#hint{font-size:17px;line-height:1.25;display:block}
+#call{position:static;display:none;text-align:right;font-size:clamp(26px,3.6vw,46px);line-height:1;text-shadow:none}#call.on{display:block}#hint:not([hidden])+#call{display:none}
+#tagme{width:0;height:0;padding:0;background:none;border-radius:0;border:8px solid transparent;border-top:12px solid var(--gold);border-bottom:0}
+#meter{width:104px;height:16px}#meter i{top:0;bottom:0;right:auto}#meter .fill{left:0;width:100%;transform-origin:left}#grade{font-size:24px}
+.modal,#lobby,#cbox{background:var(--ink)}
+@media(max-width:640px){#botbar{padding:0 14px;gap:16px}#mename{font-size:22px}#hint{font-size:14px}#bug{height:46px}.tm{padding:0 8px}.tm b{font-size:30px;min-width:34px}.mid{width:72px}}
+#call.on{animation-name:say}@keyframes say{0%{opacity:0;transform:translateY(8px)}10%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+@media(max-width:640px){#box{width:100%;font-size:14px}#box th,#box td{padding-left:3px;padding-right:3px}}

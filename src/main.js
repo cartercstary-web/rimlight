@@ -33,14 +33,20 @@ const trail = Array.from({ length: 16 }, (_, i) => { const m = new THREE.Mesh(ne
 let trailPts = [];
 
 let maxDpr = Math.min(devicePixelRatio, 2);
-function size() { renderer.setPixelRatio(maxDpr); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
+// The 3D view only fills the space the current screen leaves free, so text never sits on top of the game.
+let viewW = innerWidth, viewH = innerHeight, mode = 'title';
+function size() {
+  let top = 0, end = innerHeight; if (mode === 'title') end = $('title').getBoundingClientRect().top; else if (mode === 'play' || mode === 'pause') { top = $('topbar').offsetHeight; end = innerHeight - $('botbar').offsetHeight; }
+  viewW = innerWidth; viewH = Math.max(80, Math.round(end - top)); for (const id of ['gl', 'world']) { const s = $(id).style; s.top = `${top}px`; s.height = `${viewH}px`; s.bottom = 'auto'; }
+  renderer.setPixelRatio(maxDpr); renderer.setSize(viewW, viewH, false); cam.aspect = viewW / viewH; cam.updateProjectionMatrix();
+}
 addEventListener('resize', size); size();
 
-let mode = 'title', sim, figs = [], show, showId, slow = 0, shake = 0, freezeT = 0, gradeT = 0, gradePos = new THREE.Vector3();
+let sim, figs = [], show, showId, slow = 0, shake = 0, freezeT = 0, gradeT = 0, gradePos = new THREE.Vector3();
 const showP = { x: 0, y: 0, z: 0, vx: 0, vz: 0, heading: 0.35, state: 'move', t: 0, side: -1, sideV: -1, phase: 0, passT: 0 };
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function newSim(demo, on) {
-  figs.forEach((f) => f.dispose()); endT = 0; gradeT = 0; $('call').classList.remove('on');
+  figs.forEach((f) => f.dispose()); endT = 0; gradeT = 0; callT = 0; $('call').classList.remove('on');
   const rest = shuffle(ROSTER.map((p) => p.id).filter((id) => demo || id !== opt.pick)), home = demo ? rest.splice(0, 3) : [opt.pick, ...rest.splice(0, 2)];
   if (on) { sides = on.sides; sim = new Sim({ home: on.home, away: on.away, boosts: sides.map((x) => x.stat), quarter: on.quarter, online: true }); } else {
   const mine = demo ? shuffle([...TEAMS])[0] : teamById(opt.team); sides = [mine, shuffle(rivals(mine))[0]];
@@ -52,7 +58,7 @@ function setMode(m) {
   mode = m; $('lobby').hidden = true; for (const id of ['title', 'select', 'hud', 'pause', 'over']) $(id).hidden = !(id === m || (id === 'hud' && (m === 'play' || m === 'pause')) );
   if (m === 'play') { $('hud').hidden = false; document.activeElement?.blur(); }
   const sel = m === 'select'; figs.forEach((f) => (f.root.visible = !sel)); if (show) show.root.visible = sel;
-  $('world').hidden = m !== 'play'; clearInput(); suspend(m === 'pause');
+  $('world').hidden = m !== 'play'; clearInput(); size(); suspend(m === 'pause');
   if (m === 'pause') { $('ptitle').textContent = net && !iPaused ? 'Opponent paused' : 'Paused'; $('resume').hidden = !!net && !iPaused; $('quit').textContent = net ? 'Leave game' : 'Quit to team select'; if (!$('resume').hidden) $('resume').focus(); } if (m === 'over') $('again').focus();
 }
 
@@ -182,7 +188,8 @@ function feed() {
 }
 
 // ---------- events ----------
-function call(txt, color = '#fbf3df') { const c = $('call'); c.textContent = txt; c.style.color = color; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); }
+let callT = 0;
+function call(txt, color = '#fbf3df') { const c = $('call'); callT = 1.5; c.textContent = txt; c.style.color = color; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); }
 const GR = { perfect: ['Perfect', '#3ddc84'], good: ['Good', '#f2b63c'], ok: ['Quick shot', '#fbf3df'], early: ['Early', '#ff8a6b'], late: ['Late', '#ff8a6b'] };
 function events() {
   const live = mode === 'play';
@@ -197,7 +204,7 @@ function events() {
       case 'ankles': call(e.p.team === me ? 'Left them standing' : 'Shook loose'); sfx.cheer(0.6); break;
       case 'whistle': sfx.whistle(); if (e.why) call(e.why); break; case 'buzzer': sfx.buzzer(); if (sim.phase !== 'over') call(e.q > 4 ? 'Still tied' : e.q === 4 ? 'Overtime' : e.q === 2 ? 'Halftime' : `End of Q${e.q}`); break;
       case 'tick': sfx.tick(); break;
-      case 'shot': if (e.user && e.p.team === me && GR[e.grade]) { const [t, c] = GR[e.grade], g = $('grade'); g.textContent = e.contest > 0.45 ? `${t}, contested` : t; g.style.color = c; gradeT = 1.1; gradePos.set(e.p.x, e.p.y + e.p.d.h + 0.75, e.p.z); if (e.grade === 'perfect') sfx.perfect(); } break;
+      case 'shot': if (e.user && e.p.team === me && GR[e.grade]) { const [t, c] = GR[e.grade], g = $('grade'); g.textContent = e.contest > 0.45 ? `${t}, contested` : t; g.style.color = c; gradeT = 1.1; gradePos.set(e.p.x, e.p.y + e.p.d.h + 0.3, e.p.z); if (e.grade === 'perfect') sfx.perfect(); } break;
       case 'score': { const us = e.team === me; e.kind === 'dunk' ? sfx.dunk() : sfx.swish(); sfx.cheer(us ? (e.kind === 'dunk' || e.pts === 3 ? 1 : 0.6) : 0.2); const c = us ? '#f2b63c' : '#fbf3df'; if (us && e.p.streak === 3) call(`${e.p.d.name.split(' ')[0]} is lit`, '#ffb52e'); else if (e.kind === 'dunk') call(us ? 'Slam!' : `${e.p.d.name.split(' ')[0]} dunks it`, c); else if (e.pts === 3) call(us ? 'From deep!' : `${e.p.d.name.split(' ')[0]} for three`, c); else call('+2', c); break; }
       case 'over': endT = 1.8; break;
     }
@@ -212,19 +219,20 @@ function finish() {
 
 // ---------- HUD ----------
 const v3 = new THREE.Vector3();
-function place(el, x, y, z, ox = 0, oy = 0) { v3.set(x, y, z).project(cam); el.style.transform = `translate(${((v3.x + 1) / 2 * innerWidth + ox).toFixed(1)}px,${((1 - v3.y) / 2 * innerHeight + oy).toFixed(1)}px) translate(-50%,-100%)`; }
+function place(el, x, y, z, ox = 0, oy = 0) { v3.set(x, y, z).project(cam); el.style.transform = `translate(${((v3.x + 1) / 2 * viewW + ox).toFixed(1)}px,${((1 - v3.y) / 2 * viewH + oy).toFixed(1)}px) translate(-50%,-100%)`; }
 const txt = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };
 function hud() {
   const u = sim.users[me], c = sim.clock, b = sim.ball; txt('s0', String(sim.score[0])); txt('s1', String(sim.score[1]));
   txt('clk', c < 10 ? c.toFixed(1) : `${Math.floor(Math.ceil(c) / 60)}:${String(Math.ceil(c) % 60).padStart(2, '0')}`); txt('qtr', sim.q > 4 ? 'OT' : `Q${sim.q}`);
   const s = Math.max(0, Math.ceil(sim.shotClock)); txt('sc', String(s)); $('sc').classList.toggle('low', s <= 5);
   document.querySelector('.t0').classList.toggle('poss', sim.poss === 0); document.querySelector('.t1').classList.toggle('poss', sim.poss === 1);
-  txt('count', sim.phase === 'tip' && sim.q === 1 ? String(Math.max(1, Math.ceil(sim.phaseT))) : '');
   txt('mename', u.d.name); $('stam').style.transform = `scaleX(${u.stamina})`;
-  txt('hint', b.holder === u ? (sim.hoopDist(u) < 3.5 ? 'Press E to finish at the rim' : 'Hold E to shoot, release in the green. R passes') : sim.poss === me ? 'Get the ball' : 'E blocks, R steals, Space switches player');
-  place($('tagme'), u.x, u.y + u.d.h + 0.3, u.z); txt('tagme', u.d.name.split(' ')[0]);
+  $('hint').hidden = callT > 0;
+  txt('hint', sim.phase === 'tip' ? `Tip-off in ${Math.max(1, Math.ceil(sim.phaseT))}` : b.holder === u ? (sim.hoopDist(u) < 3.5 ? 'Press E to finish at the rim' : 'Hold E to shoot, release in the green. R passes') : sim.poss === me ? 'Get the ball' : 'E blocks, R steals, Space switches player');
+  place($('tagme'), u.x, u.y + u.d.h + 0.3, u.z); 
   const m = $('meter'), on = u.state === 'shoot' && !u.released && !(me && shotDone); m.style.visibility = on ? 'visible' : 'hidden';
-  if (on) { const w = sim.window(u); place(m, u.x, u.y + 0.7, u.z, 52, 0); m.children[1].style.transform = `scaleY(${clamp(u.t / METER, 0, 1)})`; m.children[0].style.bottom = `${(IDEAL - w) / METER * 100}%`; m.children[0].style.height = `${2 * w / METER * 100}%`; }
+  if (on) { const w = sim.window(u); place(m, u.x, u.y + u.d.h + 0.3, u.z); m.children[1].style.transform = `scaleX(${clamp(u.t / METER, 0, 1)})`; m.children[0].style.left = `${(IDEAL - w) / METER * 100}%`; m.children[0].style.width = `${2 * w / METER * 100}%`; }
+  $('tagme').style.visibility = on || gradeT > 0 ? 'hidden' : 'visible';
   $('grade').style.visibility = gradeT > 0 ? 'visible' : 'hidden'; if (gradeT > 0) place($('grade'), gradePos.x, gradePos.y + (1.1 - gradeT) * 0.4, gradePos.z);
 }
 
@@ -239,7 +247,7 @@ function camera(dt) {
     const s = $('stage').getBoundingClientRect(), T = 2 * Math.tan(cam.fov * Math.PI / 360), d = Math.max(2.75 * innerHeight / (T * Math.max(s.height, 60)), 1.9 * innerHeight / (T * Math.max(s.width, 60)));
     wantP.set(0, 1.12, d); wantL.set(0, 1.12, 0); cam.setViewOffset(innerWidth, innerHeight, innerWidth / 2 - (s.left + s.width / 2), innerHeight / 2 - (s.top + s.height / 2), innerWidth, innerHeight);
   }
-  else { const tx = clamp(b.x + sim.dir(sim.poss) * 1.6, -8.4, 8.4); camX += (tx - camX) * Math.min(1, dt * 2.6); camZ += (clamp(b.z, -5, 5) * 0.16 - camZ) * Math.min(1, dt * 2); wantP.set(camX * 0.86, 9.7 * narrow, camZ + 19.8 * narrow); wantL.set(camX, 1.15, camZ - 0.7); }
+  else { const tx = clamp(b.x + sim.dir(sim.poss) * 1.6, -8.4, 8.4); camX += (tx - camX) * Math.min(1, dt * 2.6); camZ += (clamp(b.z, -5, 5) * 0.16 - camZ) * Math.min(1, dt * 2); wantP.set(camX * 0.86, 9.7 * narrow, camZ + 19.8 * narrow); wantL.set(camX, 0.35, camZ - 0.7); }
   const k = prevMode !== mode && (mode === 'select' || prevMode === 'select' || prevMode === '') ? 1 : Math.min(1, dt * 7); prevMode = mode;
   camP.lerp(wantP, k); look.lerp(wantL, k); cam.position.copy(camP); if (shake > 0) { shake -= dt; const s = Math.max(0, shake) * 0.35; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; } cam.lookAt(look);
 }
@@ -251,7 +259,7 @@ function frame(now) {
 let bgLast = 0;
 setInterval(() => { const now = performance.now(); if (net?.role === 'host' && mode === 'play' && now - last > 250) { let d = Math.min((now - bgLast) / 1000, 1.1); while (d > 0.001) { tick(Math.min(d, 0.05)); d -= 0.05; } } bgLast = now; }, 33);
 function tick(dt) {
-  const paused = mode === 'pause'; if (!paused) t += dt; slow = Math.max(0, slow - dt); gradeT = Math.max(0, gradeT - dt); const g = paused ? 0 : dt * (slow > 0 ? 0.38 : 1);
+  const paused = mode === 'pause'; if (!paused) t += dt; slow = Math.max(0, slow - dt); gradeT = Math.max(0, gradeT - dt); callT = Math.max(0, callT - dt); const g = paused ? 0 : dt * (slow > 0 ? 0.38 : 1);
   if (mode !== 'select' && !paused) { acc += g; if (mode === 'play') feed(); if (me === 1) { follow(sim, g); acc = 0; } else while (acc >= STEP) { sim.step(STEP); acc -= STEP; } events();
     if (net?.role === 'host' && (mode === 'play' || mode === 'over') && (sendT -= dt) <= 0) { sendT = 0.024; net.send(snapshot(sim, outEv)); outEv = []; } if (mode !== 'play' && mode !== 'over' && sim.phase === 'over') { newSim(true); } }
   if (endT > 0 && mode === 'play') { endT -= dt; if (endT <= 0) finish(); }

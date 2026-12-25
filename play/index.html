@@ -12,8 +12,7 @@
 <main id="ui">
   <section id="title" class="screen">
     <h1>Rimlight</h1>
-    <p>Three-on-three basketball on a city rooftop. Pick your team, pick your player, call your shot.</p>
-    <div class="row"><button class="go" id="play">Play</button><button class="full">Full screen</button><button id="code">Enter player code</button></div>
+    <div class="under"><p>Three-on-three basketball on a city rooftop. Pick your team, pick your player, call your shot.</p><div class="row"><button class="go" id="play">Play</button><button class="full">Full screen</button><button id="code">Enter player code</button></div></div>
   </section>
   <section id="select" class="screen" hidden>
     <div id="card"></div><div id="stage"></div>
@@ -35,9 +34,9 @@
     <div id="lwait" hidden><p>Your game code</p><b id="lshow"></b><div class="row"><button class="go" id="lcopy">Copy invite link</button></div></div>
     <p id="lmsg" role="status"></p><div class="row"><button id="lback">Back</button></div></div></section>
   <section id="hud" hidden>
-    <div id="bug"><div class="tm t0"><span></span><b id="s0">0</b></div><div class="mid"><strong id="clk">1:00</strong><small id="qtr">Q1</small></div><div class="tm t1"><b id="s1">0</b><span></span></div><div id="sc">24</div></div>
-    <div id="me"><b id="mename"></b><div class="bar"><i id="stam"></i></div><small id="hint"></small></div>
-    <div id="call" aria-live="polite"></div><div id="count"></div>
+    <div id="topbar"><div id="bug"><div class="tm t0"><span></span><b id="s0">0</b></div><div class="mid"><strong id="clk">1:00</strong><small id="qtr">Q1</small></div><div class="tm t1"><b id="s1">0</b><span></span></div><div id="sc">24</div></div></div>
+    <div id="botbar"><div id="me"><b id="mename"></b><div class="bar"><i id="stam"></i></div></div><div id="say"><small id="hint"></small><div id="call" aria-live="polite"></div></div></div>
+    
   </section>
   <section id="pause" class="screen modal" hidden><div class="panel"><h2 id="ptitle">Paused</h2><div class="keys"></div><div class="row"><button class="go" id="resume">Resume</button><button class="full">Full screen</button><button id="mute">Sound: on</button><button id="quit">Quit to team select</button></div></div></section>
   <section id="over" class="screen modal" hidden><div class="panel"><h2 id="res"></h2><p id="ressub"></p><div class="tw"><table id="box"></table></div><div class="row"><button class="go" id="again">Play again</button><button id="change">Change team or player</button></div></div></section>
