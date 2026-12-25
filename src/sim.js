@@ -177,7 +177,7 @@ export class Sim {
     p.streak++;
     if (b.passer && b.passer !== p && b.passer.team === p.team && this.time - b.passT < 5) { b.passer.stats.ast++; }
     b.state = 'loose'; b.holder = null; b.shot = null; b.vx *= 0.12; b.vz *= 0.12; b.vy = Math.max(b.vy * 0.45, -3.2);
-    this.emit('score', { p, pts, three: base === 3, kind, team: p.team });
+    this.emit('score', { p, pts, three: base === 3, kind, team: p.team, ...(kind === 'dunk' && p.oop ? { oop: true } : {}) }); p.oop = false;
     this.dead(1 - p.team, 0.9);
     this.players.forEach((q) => { if (q.team === p.team) q.retreat = 3.2; });
   }
@@ -205,7 +205,7 @@ export class Sim {
     function val(q) { const dx = q.x - p.x, dz = q.z - p.z, d = hyp(dx, dz) || 1; return (dx * ax + dz * az) / d - d * 0.03; }
   }
   doPass(p, to) {
-    const b = this.ball; if (b.holder !== p || p.state !== 'move' || !to) return;
+    const b = this.ball; if (b.holder !== p || p.state !== 'move' || !to) return; if (this.isUser(p) && this.canOop(p, to)) return this.lob(p, to);
     const d = hyp(to.x - p.x, to.z - p.z), T = 0.12 + d / 14;
     const tx = clamp(to.x + to.vx * T * 0.7, -HL + 0.4, HL - 0.4), tz = clamp(to.z + to.vz * T * 0.7, -HW + 0.4, HW - 0.4);
     b.y = 1.35; b.x = p.x + (tx - p.x) / (d || 1) * 0.4; b.z = p.z + (tz - p.z) / (d || 1) * 0.4;
@@ -215,6 +215,23 @@ export class Sim {
     p.heading = Math.atan2(tx - p.x, tz - p.z); p.passT = 0.25;
     this.setUser(to);
     this.emit('pass', { p, to });
+  }
+  // A pass to a teammate near the rim, with room to jump, goes up high for a dunk.
+  canOop(p, to) { return !!to && to.state === 'move' && this.phase === 'live' && this.hoopDist(to) < 4.6 && this.hoopDist(p) > 3 && hyp(to.x - p.x, to.z - p.z) > 2.2; }
+  lob(p, to) {
+    const b = this.ball, dir = this.dir(p.team), tx = this.hoopX(p.team) - dir * 0.42, T = 0.95 + hyp(tx - p.x, p.z) * 0.035, y = to.d.h * 1.24 + Math.max(0.5, 3.25 - to.d.h * 1.2) * 0.98;
+    b.x = p.x; b.z = p.z; b.y = p.d.h * 0.95; b.vx = (tx - b.x) / T; b.vz = -b.z / T; b.vy = (y - b.y + 0.5 * G * T * T) / T;
+    const c = this.contest(to), sure = clamp(0.42 + 0.0028 * (to.d.r.fin + p.d.r.hnd) - 0.4 * c + (this.skill(to) === ELITE || p.d.neverMiss ? 0.3 : 0), 0.1, 1);
+    b.state = 'pass'; b.holder = null; b.lastShot = null; b.pass = { from: p, to, tx: tx - dir * 1.1, tz: clamp(to.z, -0.8, 0.8), t: 0, T, tried: new Set(), oop: true, good: this.rng() < sure };
+    b.passer = p; b.passT = this.time; b.lastTouch = p.team; p.heading = Math.atan2(tx - p.x, -p.z); p.passT = 0.25; this.setUser(to); this.emit('pass', { p, to, oop: true });
+  }
+  stepLob(ps) {
+    const b = this.ball, q = ps.to, hx = this.hoopX(q.team);
+    if (!ps.up && ps.t >= ps.T - 0.44 && q.state === 'move') { ps.up = true; const d = this.hoopDist(q) || 1, k = Math.max(0, (d - 0.42) / d); Object.assign(q, { state: 'dunk', t: 0.06, released: false, oop: true, shotThree: false, sx: q.x, sz: q.z, ex: q.x + (hx - q.x) * k, ez: q.z - q.z * k, heading: Math.atan2(hx - q.x, -q.z) }); }
+    if (ps.t < ps.T) return;
+    b.pass = null;
+    if (ps.up && ps.good && q.state === 'dunk') { b.state = 'held'; b.holder = q; b.lastTouch = q.team; q.t = Math.max(q.t, 0.46); return; }
+    b.state = 'loose'; b.noGrab = 0.2; b.passer = null; b.vx = -this.dir(q.team) * (1.5 + this.rng() * 2); b.vz = (this.rng() - 0.5) * 4; b.vy = 1; if (ps.up) q.released = true; this.emit('rim', { v: 0.6, side: this.dir(q.team) });
   }
   crossover(p) {
     if (p.cool > 0 || p.state !== 'move' || this.ball.holder !== p || p.stamina < 0.12) return;
@@ -479,7 +496,7 @@ export class Sim {
         p.x = lerp(p.sx, p.ex, u); p.z = lerp(p.sz, p.ez, u);
         p.y = p.t < 0.52 ? peak * Math.sin(u * Math.PI / 2) : p.t < 0.85 ? peak * 0.96 : peak * 0.96 * (1 - clamp((p.t - 0.85) / 0.28) ** 2);
         if (!p.released && has && p.t >= 0.52) this.finishDunk(p);
-        if (p.t > 1.16) { p.state = 'move'; p.y = 0; p.vx = p.vz = 0; }
+        if (p.t > 1.16) { p.state = 'move'; p.y = 0; p.vx = p.vz = 0; p.oop = false; }
         break;
       }
       case 'jump': p.t += dt; p.y = p.jumpH * Math.sin(Math.PI * clamp(p.t / 0.72)); if (p.t > 0.72) { p.state = 'move'; p.y = 0; } break;
@@ -508,7 +525,7 @@ export class Sim {
     if (b.holder) return this.holdBall(b.holder, dt);
     const py = b.y; b.vy -= G * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
     if (b.state === 'pass') {
-      const ps = b.pass; ps.t += dt;
+      const ps = b.pass; ps.t += dt; if (ps.oop) return this.stepLob(ps);
       for (const o of this.foes(ps.from)) {
         if (ps.tried.has(o) || o.state === 'stun' || hyp(o.x - b.x, o.z - b.z) > 0.7 || b.y > o.d.h * 1.2 + o.y) continue;
         ps.tried.add(o);

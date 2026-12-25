@@ -69,9 +69,9 @@ function courtTexture(BASE, home) {
       ln(() => g.arc(s * HOOP_X, 0, 1.2, s === 1 ? Math.PI / 2 : -Math.PI / 2, s === 1 ? Math.PI * 1.5 : Math.PI / 2));
     }
     g.fillStyle = COL.ink; g.textAlign = 'center'; g.textBaseline = 'middle';
-    if (home) { g.beginPath(); g.fillStyle = home.main; g.arc(0, 0, 2.4, 0, 7); g.fill(); g.fillStyle = home.text; g.font = '900 2.3px "Big Shoulders Display"'; g.fillText(home.short, 0, 0.14, 4); } else { g.font = '900 1.25px "Big Shoulders Display"'; g.fillText('RL', 0, 0.08); }
+    if (home) { g.beginPath(); g.fillStyle = home.main; g.arc(0, 0, 2.4, 0, 7); g.fill(); g.fillStyle = home.text; g.font = '900 2.3px "Big Shoulders Display"'; g.fillText(home.short, 0, 0.14, 4); } else { g.font = '900 1.25px "Big Shoulders Display"'; g.fillText('MS', 0, 0.08); }
     g.fillStyle = COL.line; g.font = '900 1.1px "Big Shoulders Display"';
-    if (home) { g.fillStyle = home.text; g.font = '900 1.55px "Big Shoulders Display"'; g.fillText(home.name.toUpperCase(), 0, 8.3, 24); } else { g.fillText('RIMLIGHT', -3.4, 8.25); g.fillText(COL.league, 5.4, 8.25); }
+    if (home) { g.fillStyle = home.text; g.font = '900 1.55px "Big Shoulders Display"'; g.fillText(home.name.toUpperCase(), 0, 8.3, 24); } else { g.fillText('MEGA SPORTS', -3.4, 8.25); g.fillText(COL.league, 5.4, 8.25); }
     // wear
     for (let i = 0; i < 5200; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(255,240,215,.05)' : 'rgba(10,12,30,.06)'; const r = 0.02 + rnd() * 0.09; g.fillRect((rnd() - 0.5) * W, (rnd() - 0.5) * H, r * 2, r); }
     // light pools under the lamps, and softer, darker edges
@@ -298,7 +298,7 @@ function arena(k) {
   const side = crowd.clone(); side.repeat.set(1.5, 1); side.needsUpdate = true; const seats = (map) => new THREE.MeshStandardMaterial({ map, roughness: 1, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.2 });
   const stand = (w, d, x, y, z, ry, map) => { const g = new THREE.Group(), p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), seats(map)); p.rotation.x = -0.72; g.add(p); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g); };
   stand(74, 15, 0, 9.6, -24.5, 0, crowd); for (const s of [-1, 1]) stand(44, 13, s * 27.5, 6.6, -2, -s * Math.PI / 2, side);
-  const led = canvasTex(1024, 32, (g) => { g.fillStyle = '#0d2a6e'; g.fillRect(0, 0, 1024, 32); g.fillStyle = '#ffffff'; g.font = '900 26px "Big Shoulders Display"'; g.textBaseline = 'middle'; for (let i = 0; i < 5; i++) { g.fillText('RIMLIGHT', 20 + i * 205, 17); g.fillStyle = '#f2b63c'; g.fillRect(140 + i * 205, 13, 50, 7); g.fillStyle = '#ffffff'; } }); led.wrapS = THREE.RepeatWrapping; led.repeat.set(2, 1);
+  const led = canvasTex(1024, 32, (g) => { g.fillStyle = '#0d2a6e'; g.fillRect(0, 0, 1024, 32); g.fillStyle = '#ffffff'; g.font = '900 26px "Big Shoulders Display"'; g.textBaseline = 'middle'; for (let i = 0; i < 5; i++) { g.fillText('MEGA SPORTS', 20 + i * 205, 17); g.fillStyle = '#f2b63c'; g.fillRect(140 + i * 205, 13, 50, 7); g.fillStyle = '#ffffff'; } }); led.wrapS = THREE.RepeatWrapping; led.repeat.set(2, 1);
   const board = new THREE.MeshBasicMaterial({ map: led }); box(60, 0.9, 0.2, board, 0, 4, -17.6, scene, false); box(48, 3.4, 0.3, std('#161a28'), 0, 1.8, -17.8); for (const s of [-1, 1]) { box(0.2, 0.9, 34, new THREE.MeshBasicMaterial({ color: '#2a5ad8' }), s * 21.6, 1.7, -2, scene, false); box(0.4, 1.3, 34, std('#161a28'), s * 21.8, 0.65, -2); }
   // the big screen over centre court
   box(7, 3.4, 4, std('#12151f'), 0, 14.5, -5, scene, false); box(6.4, 2.6, 0.1, new THREE.MeshBasicMaterial({ color: '#2f6be8' }), 0, 14.5, -2.95, scene, false);

@@ -1,6 +1,6 @@
-# Rimlight
+# Mega Sports
 
-Three-on-three basketball in the browser. Thirty teams, eight players, eight maps (Rooftop, Beach, Gym, Snow, Space, Volcano, Arena, Canyon), full court, four quarters. All names, teams, art and sound are original to this project.
+Three-on-three basketball in the browser. Thirty teams, 32 players (24 to unlock with coins earned by playing), 30 skins, eight maps (Rooftop, Beach, Gym, Snow, Space, Volcano, Arena, Canyon), full court, four quarters, plus a season and a 3-point contest. All names, teams, art and sound are original to this project.
 
 ## Controls
 
