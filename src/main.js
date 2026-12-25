@@ -9,7 +9,7 @@ import { Figure, makeBall } from './figure.js';
 import { initAudio, sfx, setMuted, isMuted, suspend } from './audio.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const KEYS = [['W A S D', 'Move'], ['Right-click', 'Shoot. Hold, then let go in the green. Near the basket: layup or dunk. On defense: jump to block'], ['Left-click', 'Pass toward the way you are moving. On defense: steal'], ['Space', 'Crossover. On defense: switch player'], ['Shift', 'Sprint'], ['E', 'Switch player on defense'], ['Esc or P', 'Pause'], ['M', 'Sound on or off']];
+const KEYS = [['W A S D', 'Move'], ['E', 'Shoot. Hold, then let go in the green. Near the basket: layup or dunk. On defense: jump to block'], ['R', 'Pass toward the way you are moving. On defense: steal'], ['Space', 'Crossover. On defense: switch player'], ['Shift', 'Sprint'], ['Mouse', 'Right-click also shoots, left-click also passes'], ['Esc or P', 'Pause'], ['M', 'Sound on or off']];
 document.querySelector('.keys').innerHTML = KEYS.map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join('');
 
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('rimlight') || '{}'); } catch { /* storage blocked */ }
@@ -89,14 +89,14 @@ const mute = () => { setMuted(!isMuted()); $('mute').textContent = `Sound: ${isM
 const down = new Set(); let shootHeld = false; const edge = { shoot: false, pass: false, cross: false, swap: false };
 function clearInput() { down.clear(); shootHeld = false; for (const k in edge) edge[k] = false; }
 addEventListener('keydown', (e) => {
-  if (e.metaKey || (e.ctrlKey && mode !== 'play')) return;
+  if (e.metaKey || (e.ctrlKey && (mode !== 'play' || e.code === 'KeyR'))) return;
   if (e.code === 'KeyM' && !e.repeat) mute();
   if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (mode === 'play') setMode('pause'); else if (mode === 'pause') setMode('play'); return; }
   if (mode !== 'play') return;
-  if (/^(Key[WASDE]|Space|Arrow|Shift)/.test(e.code)) e.preventDefault();
-  if (e.repeat) return; down.add(e.code); if (e.code === 'Space') edge.cross = true; if (e.code === 'KeyE') edge.swap = true;
+  if (/^(Key[WASDER]|Space|Arrow|Shift)/.test(e.code)) e.preventDefault();
+  if (e.repeat) return; down.add(e.code); if (e.code === 'Space') edge.cross = true; if (e.code === 'KeyE') { edge.shoot = true; shootHeld = true; } if (e.code === 'KeyR') edge.pass = true;
 });
-addEventListener('keyup', (e) => down.delete(e.code));
+addEventListener('keyup', (e) => { down.delete(e.code); if (e.code === 'KeyE') shootHeld = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('mousedown', (e) => { if (mode !== 'play') return; e.preventDefault(); if (e.button === 2 || (e.button === 0 && e.ctrlKey)) { edge.shoot = true; shootHeld = true; } else if (e.button === 0) edge.pass = true; });
 addEventListener('mouseup', (e) => { if (e.button === 2 || e.button === 0) shootHeld = false; });
@@ -145,7 +145,7 @@ function hud() {
   document.querySelector('.t0').classList.toggle('poss', sim.poss === 0); document.querySelector('.t1').classList.toggle('poss', sim.poss === 1);
   txt('count', sim.phase === 'tip' && sim.q === 1 ? String(Math.max(1, Math.ceil(sim.phaseT))) : '');
   txt('mename', u.d.name); $('stam').style.transform = `scaleX(${u.stamina})`;
-  txt('hint', b.holder === u ? (sim.hoopDist(u) < 3.5 ? 'Right-click to finish at the rim' : 'Hold right-click, release in the green. Left-click passes') : sim.poss === 0 ? 'Get the ball' : 'Right-click blocks, left-click steals, E switches player');
+  txt('hint', b.holder === u ? (sim.hoopDist(u) < 3.5 ? 'Press E to finish at the rim' : 'Hold E to shoot, release in the green. R passes') : sim.poss === 0 ? 'Get the ball' : 'E blocks, R steals, Space switches player');
   place($('tagme'), u.x, u.y + u.d.h + 0.3, u.z); txt('tagme', u.d.name.split(' ')[0]);
   const m = $('meter'), on = u.state === 'shoot' && !u.released; m.style.visibility = on ? 'visible' : 'hidden';
   if (on) { const w = sim.window(u); place(m, u.x, u.y + 0.7, u.z, 52, 0); m.children[1].style.transform = `scaleY(${clamp(u.t / METER, 0, 1)})`; m.children[0].style.bottom = `${(IDEAL - w) / METER * 100}%`; m.children[0].style.height = `${2 * w / METER * 100}%`; }
