@@ -2,7 +2,7 @@ import '@fontsource/big-shoulders-display/latin-800.css'; import '@fontsource/bi
 import '@fontsource/barlow/latin-500.css'; import '@fontsource/barlow/latin-600.css'; import '@fontsource/barlow/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
-import { ROSTER, TEAMS, byId, teamById, boosted } from './roster.js';
+import { ROSTER, TEAMS, byId, teamById, boosted, rivals } from './roster.js';
 import { Sim, METER, IDEAL, HOOP_X } from './sim.js';
 import { buildCourt } from './court.js';
 import { Figure, makeBall } from './figure.js';
@@ -39,7 +39,7 @@ const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math
 function newSim(demo) {
   figs.forEach((f) => f.dispose());
   const rest = shuffle(ROSTER.map((p) => p.id).filter((id) => demo || id !== opt.pick)), home = demo ? rest.splice(0, 3) : [opt.pick, ...rest.splice(0, 2)];
-  const mine = demo ? shuffle([...TEAMS])[0] : teamById(opt.team); sides = [mine, shuffle(TEAMS.filter((x) => x !== mine))[0]];
+  const mine = demo ? shuffle([...TEAMS])[0] : teamById(opt.team); sides = [mine, shuffle(rivals(mine))[0]];
   sim = new Sim({ home, away: rest.slice(0, 3), boosts: sides.map((x) => x.stat), difficulty: opt.difficulty, quarter: demo ? 180 : opt.quarter, demo });
   figs = sim.players.map((p) => { const f = new Figure(p.d, sides[p.team]); scene.add(f.root); return f; }); trailPts = []; slow = 0; acc = 0;
   sides.forEach((x, i) => { const e = document.querySelector(`.t${i}`); e.style.background = x.main; e.style.color = x.text; e.querySelector('span').textContent = x.short; });
@@ -58,6 +58,7 @@ function renderCard() {
   $('card').innerHTML = `<div class="role">${d.role}, "${d.tag}"</div><h2>${d.name}</h2><p>${d.blurb}</p>` + [['Three', r.three], ['Mid-range', r.mid], ['Finishing', r.fin], ['Speed', r.spd], ['Handles', r.hnd], ['Defense', r.def], ['Rebounds', r.reb]].map(([n, v]) => `<div class="rt"><span>${n}</span><i style="--v:${v}%;--c:${v >= 85 ? '#3ddc84' : v >= 60 ? 'var(--gold)' : '#e2694d'}"></i><b>${v}</b></div>`).join('');
   document.querySelectorAll('#roster button').forEach((b) => { const on = b.dataset.id === opt.pick; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
   document.querySelectorAll('fieldset').forEach((f) => f.querySelectorAll('button').forEach((b) => { const on = String(opt[f.dataset.k]) === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }));
+  $('tname').textContent = tm.name; $('tperk').textContent = `Whole squad: ${tm.perk}`;
   document.querySelectorAll('#teams button').forEach((b) => { const on = b.dataset.id === opt.team; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
   if (showId !== opt.pick + opt.team) { show?.dispose(); show = new Figure(d, tm); scene.add(show.root); show.cheer = 0.9; showId = opt.pick + opt.team; }
   show.root.visible = mode === 'select';
@@ -74,7 +75,8 @@ function portraits() { // real renders of each figure, drawn once
   rt.dispose(); rt.forceContextLoss();
 }
 portraits();
-for (const x of TEAMS) { const b = document.createElement('button'); b.dataset.id = x.id; b.setAttribute('role', 'radio'); b.innerHTML = `<i style="background:${x.main};border-color:${x.trim}"></i><span>${x.name}<small>${x.perk}</small></span>`; b.onclick = () => { opt.team = x.id; sfx.ui(); save(); renderCard(); }; $('teams').append(b); }
+for (const x of TEAMS) { const b = document.createElement('button'); b.dataset.id = x.id; b.setAttribute('role', 'radio'); b.style.cssText = `background:${x.main};color:${x.text}`; b.textContent = x.short; b.setAttribute('aria-label', `${x.name}, ${x.perk}`); b.title = x.name; b.onclick = () => { opt.team = x.id; sfx.ui(); save(); renderCard(); }; $('teams').append(b); }
+$('anyteam').onclick = () => { opt.team = shuffle(TEAMS.filter((x) => x.id !== opt.team))[0].id; sfx.ui(); save(); renderCard(); };
 for (const id of ['roster', 'teams']) $(id).addEventListener('keydown', (e) => { const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!k) return; e.preventDefault(); const c = [...$(id).children], b = c[(c.findIndex((x) => x.getAttribute('aria-checked') === 'true') + k + c.length) % c.length]; b.click(); b.focus(); });
 document.querySelectorAll('fieldset button').forEach((b) => (b.onclick = () => { const k = b.parentElement.dataset.k; opt[k] = k === 'quarter' ? +b.dataset.v : b.dataset.v; sfx.ui(); save(); renderCard(); }));
 const toSelect = () => { newSim(true); setMode('select'); renderCard(); };

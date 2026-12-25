@@ -1,6 +1,6 @@
 # Rimlight
 
-Three-on-three rooftop basketball in the browser. Six teams, eight players, full court, four quarters. All names, teams, art and sound are original to this project.
+Three-on-three rooftop basketball in the browser. Thirty teams, eight players, full court, four quarters. All names, teams, art and sound are original to this project.
 
 ## Controls
 
