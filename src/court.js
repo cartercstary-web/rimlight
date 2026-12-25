@@ -87,7 +87,7 @@ function windowsTex(lit) {
   });
 }
 
-export function buildCourt(world, id = 'rooftop') {
+export function buildCourt(world, id = 'rooftop', { ice = false } = {}) { // ice: keep the place and the crowd, leave the floor to the rink
   const M = MAPS[id] || MAPS.rooftop; edgeLight.value.set(M.back[0]);
   const scene = new THREE.Group(), up = { hoops: [], hype: 0, tick: null }, hex = (c) => new THREE.Color(c).convertLinearToSRGB(); world.add(scene);
   // sky
@@ -103,7 +103,7 @@ export function buildCourt(world, id = 'rooftop') {
   scene.add(sky); world.fog = new THREE.Fog(...M.fog);
 
   const court = new THREE.Mesh(new THREE.PlaneGeometry(32, 19), new THREE.MeshStandardMaterial({ map: courtTexture(M), roughness: M.shiny ? 0.46 : M.wood || id === 'gym' ? 0.4 : 0.78, envMapIntensity: M.shiny ? 1.9 : 1.2, metalness: 0, bumpMap: grain(M.wood || id === 'gym'), bumpScale: M.wood || id === 'gym' ? 0.35 : M.shiny ? 0.25 : 1.4 }));
-  court.rotation.x = -Math.PI / 2; court.position.y = 0.01; court.receiveShadow = true; scene.add(court);
+  court.rotation.x = -Math.PI / 2; court.position.y = 0.01; court.receiveShadow = true; court.visible = !ice; scene.add(court);
   const deck = new THREE.Mesh(new THREE.BoxGeometry(48, 1.2, 33), new THREE.MeshStandardMaterial({ color: M.deck, roughness: 0.95 }));
   deck.position.set(0, -0.61, -1); deck.receiveShadow = true; scene.add(deck);
 
@@ -112,7 +112,7 @@ export function buildCourt(world, id = 'rooftop') {
 
   const pad = std(M.post, { roughness: 0.75 });
   // hoops
-  for (const s of [-1, 1]) {
+  for (const s of ice ? [] : [-1, 1]) {
     const g = new THREE.Group(); g.position.x = s * HOOP_X; g.scale.x = s; scene.add(g);
     const steel = std('#20263a', { metalness: 0.3, roughness: 0.45 });
     box(0.28, 3.5, 0.28, steel, 2.6, 1.75, 0, g); box(0.5, 1.9, 0.5, pad, 2.6, 0.95, 0, g);
@@ -142,14 +142,14 @@ export function buildCourt(world, id = 'rooftop') {
   scene.add(...fans); const m4 = new THREE.Matrix4(), turn = new THREE.Euler(), quat = new THREE.Quaternion(), at = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
   const dressFans = (team) => { seats.forEach((s, i) => { cc.set(team && s.pick < 0.7 ? (s.pick < 0.42 ? team.main : s.pick < 0.58 ? team.trim : '#f4f1ea') : s.own); bodies.setColorAt(i, cc); arms.setColorAt(i * 2, cc); arms.setColorAt(i * 2 + 1, cc); }); bodies.instanceColor.needsUpdate = arms.instanceColor.needsUpdate = true; }; dressFans(null);
   /** Turn this into a team's home court: their name and colours on the floor, their hoop pads, and most of the crowd in their shirts. */
-  up.setHome = (team) => { if (!team || up.home === team.id + team.main) return; up.home = team.id + team.main; court.material.map.dispose(); court.material.map = courtTexture(M, team); pad.color.set(team.main); dressFans(team); };
+  up.setHome = (team) => { if (!team || up.home === team.id + team.main) return; up.home = team.id + team.main; if (!ice) { court.material.map.dispose(); court.material.map = courtTexture(M, team); } pad.color.set(team.main); dressFans(team); };
 
   M.dress({ scene, std, box, up });
 
   // lights
   scene.add(new THREE.HemisphereLight(...M.hemi));
   const key = new THREE.DirectionalLight(...M.sunlight); key.position.set(5, 17, 9); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
-  Object.assign(key.shadow.camera, { left: -17, right: 17, top: 13, bottom: -13, near: 1, far: 45 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; key.shadow.radius = 3.5; scene.add(key);
+  Object.assign(key.shadow.camera, { left: ice ? -19 : -17, right: ice ? 19 : 17, top: 13, bottom: -13, near: 1, far: 45 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; key.shadow.radius = 3.5; scene.add(key);
   const rim = new THREE.DirectionalLight(...M.back); rim.position.set(-9, 6, -16); scene.add(rim);
 
   up.update = (t, dt) => {

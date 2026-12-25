@@ -232,7 +232,7 @@ function renderShop(said) {
 }
 function openPlayers() { initAudio(); sfx.ui(); readPurse(); shopping = 'players'; if (STARS.some((s) => s.id === opt.pick)) tryP = opt.pick; setMode('shop'); drawShop(); renderShop(); }
 $('shopgo').onclick = () => { initAudio(); sfx.ui(); readPurse(); shopping = 'skins'; tryOn = worn(opt.pick); setMode('shop'); drawShop(); renderShop(); };
-const leaveShop = () => { sfx.ui(); setMode('select'); renderCard(); $(shopping === 'players' ? 'more' : shopping === 'squad' ? 'mateg' : 'shopgo').focus(); }; $('sback').onclick = leaveShop;
+const leaveShop = () => { sfx.ui(); setMode('select'); renderCard(); $(shopping === 'players' ? 'more' : shopping === 'squad' ? 'mateg' : 'shopgo').focus(); }; $('sback').onclick = leaveShop; $('hockey').onclick = () => { location.href = '/hockey/'; };
 $('sbuy').onclick = () => { // buying puts it straight on
   if (shopping === 'squad') return leaveShop();
   readPurse(); if (shopping === 'players') { const s = byId(tryP), had = purse.stars.includes(s.id); if (!had && !sign(purse, s.id)) return renderShop(); savePurse(); opt.pick = s.id; save(); had ? sfx.ui() : sfx.perfect(); if (show) show.cheer = 1.4; return renderShop(had ? '' : `You unlocked ${s.name}. Press Back to start a game.`); }

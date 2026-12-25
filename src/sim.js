@@ -20,7 +20,7 @@ const starred = (d) => ({ ...d, r: Object.fromEntries(Object.keys(d.r).map((k) =
 
 export class Sim {
   constructor({ home, away, difficulty = 'pro', quarter = 60, demo = false, online = false, boosts = [], elite = false, rng = Math.random }) {
-    this.rng = rng; this.elite = elite && !online && !demo; this.demo = demo; this.online = online; this.quarterLen = quarter;
+    this.rng = rng; this.elite = elite && !online && !demo; this.star = this.elite || (!online && !demo && home[0] === 'admin'); /* teammates pass only to you, and you stay on your player */ this.demo = demo; this.online = online; this.quarterLen = quarter;
     this.diff = [demo ? DIFF.pro : DIFF.pro, DIFF[difficulty]];
     this.players = [];
     [home, away].forEach((ids, team) => ids.forEach((id, idx) => this.players.push(this.makePlayer(this.elite && !team && idx ? starred(boosted(byId(id), boosts[team])) : boosted(byId(id), boosts[team]), team, idx))));
@@ -65,7 +65,7 @@ export class Sim {
     this.ball.pass = null;
     this.gain(this.players[first * 3], 'tip');
   }
-  setUser(p) { if (this.users[p.team]) this.users[p.team] = this.elite && !p.team ? this.players[0] : p; } // solo: you stay on the player you picked
+  setUser(p) { if (this.users[p.team]) this.users[p.team] = this.star && !p.team ? this.players[0] : p; } // solo: you stay on the player you picked
   gain(p, how) {
     const b = this.ball, turned = p.team !== this.poss;
     b.state = 'held'; b.holder = p; b.pass = null; b.shot = null; b.lastTouch = p.team;
@@ -300,7 +300,7 @@ export class Sim {
     const a = p.ai, d = this.hoopDist(p), hx = this.hoopX(p.team), D = this.skill(p);
     if (p.state !== 'move') return this.move(p, 0, 0, false, dt);
     a.t -= dt; a.modeT -= dt;
-    if (D === ELITE) return this.feed(p, dt);
+    if (this.star && !p.team) return this.feed(p, dt);
     if (this.phase === 'live' && a.t <= 0) {
       a.t = 0.24;
       const c = this.contest(p), pr = this.makeProb(p, c), ev = pr * (this.isThree(p) ? 3 : 2), sc = Math.min(this.shotClock, this.clock + 0.5);
@@ -343,7 +343,7 @@ export class Sim {
         for (let i = 0; i < 12; i++) { const an = i * Math.PI / 6, x = clamp(p.x + Math.sin(an) * 2.2, -HL + 0.8, HL - 0.8), z = clamp(p.z + Math.cos(an) * 2.2, -HW + 0.8, HW - 0.8), near = Math.min(...this.foes(p).map((o) => hyp(o.x - x, o.z - z))), v = this.laneBlocked({ x, z, team: p.team }, u.x, u.z, 0.8) * 4 - Math.min(2.5, near) * 1.5 + hyp(x - hx, z) * 0.12; if (v < best) { best = v; a.tx = x; a.tz = z; } }
       }
     }
-    this.go(p, a.modeT > 0 ? a.tx : p.x, a.modeT > 0 ? a.tz : p.z, true, dt, ELITE.speed);
+    this.go(p, a.modeT > 0 ? a.tx : p.x, a.modeT > 0 ? a.tz : p.z, true, dt, this.skill(p).speed);
   }
   aiOffBall(p, dt) {
     const a = p.ai, D = this.skill(p), bp = this.ball.pass;
@@ -449,7 +449,7 @@ export class Sim {
         else if (i.cross) this.crossover(p);
         else if (i.pass) this.doPass(p, this.passTarget(p, i.mx, i.mz));
       } else if (!(b.pass && b.pass.to === p)) {
-        const mine = this.elite && this.poss === p.team && b.holder; // a teammate has it: hold shoot early to catch and shoot
+        const mine = this.star && this.poss === p.team && b.holder; // a teammate has it: hold shoot early to catch and shoot
         if (i.shoot && !mine) this.jump(p);
         if (i.pass && this.poss !== p.team) this.trySteal(p);
         if ((i.swap || i.cross) && !mine) {
