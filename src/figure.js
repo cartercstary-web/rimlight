@@ -54,6 +54,11 @@ export class Figure {
     if (k === 'bald') return;
     if (k === 'afro') { const b = ball(0.19, m, H); b.position.set(0, 0.1, -0.03); b.scale.set(1.02, 0.92, 0.95); cap(); return; }
     cap(0.131, k === 'fade' ? 0.42 : 0.52);
+    if (k === 'crown') {
+      const gold = new THREE.MeshStandardMaterial({ color: '#ffc928', metalness: 0.35, roughness: 0.35, emissive: '#7a4a00', emissiveIntensity: 0.5, side: THREE.DoubleSide });
+      const band = add(new THREE.CylinderGeometry(0.138, 0.126, 0.055, 24, 1, true), gold, H); band.position.y = 0.125;
+      for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, s = add(new THREE.ConeGeometry(0.034, 0.085, 4), gold, H); s.position.set(Math.sin(a) * 0.133, 0.187, Math.cos(a) * 0.133); }
+    }
     if (k === 'bun') { const b = ball(0.066, m, H); b.position.set(0, 0.17, -0.065); }
     if (k === 'mohawk') for (let i = 0; i < 7; i++) { const a = -0.6 + i * 0.33, b = ball(0.042, m, H); b.position.set(0, Math.cos(a) * 0.165, -Math.sin(a) * 0.14); b.scale.set(0.7, 1.3, 1); }
     if (k === 'curls') for (let i = 0; i < 26; i++) { const a = i * 2.4, y = 1 - i / 34, r = Math.sqrt(1 - y * y), b = ball(0.037, m, H); b.position.set(Math.cos(a) * r * 0.127, 0.02 + y * 0.145, Math.sin(a) * r * 0.127 - 0.02); }

@@ -10,3 +10,8 @@ for (const t of TEAMS) {
   assert(rivals(t).length >= 8, `${t.name} has only ${rivals(t).length} rivals`);
 }
 console.log('Teams OK, fewest rivals', Math.min(...TEAMS.map((t) => rivals(t).length)));
+import { ADMIN, byId } from '../src/roster.js';
+import { checkCode } from '../src/unlock.js';
+assert(!ROSTER.includes(ADMIN) && byId('admin') === ADMIN, 'locked player stays out of the normal roster');
+for (const c of ['', 'admin', 'AAAA-AAAA-AAAA', null]) assert.equal(await checkCode(c), false);
+console.log('Lock OK');

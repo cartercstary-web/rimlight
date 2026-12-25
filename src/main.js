@@ -2,8 +2,9 @@ import '@fontsource/big-shoulders-display/latin-800.css'; import '@fontsource/bi
 import '@fontsource/barlow/latin-500.css'; import '@fontsource/barlow/latin-600.css'; import '@fontsource/barlow/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
-import { ROSTER, TEAMS, byId, teamById, boosted, rivals, colorGap } from './roster.js';
+import { ROSTER, ADMIN, TEAMS, byId, teamById, boosted, rivals, colorGap } from './roster.js';
 import { Sim, METER, IDEAL, HOOP_X } from './sim.js';
+import { checkCode } from './unlock.js';
 import { Link, cleanCode } from './net.js';
 import { snapshot, receive, follow, applyInput, packEvent } from './sync.js';
 import { buildCourt } from './court.js';
@@ -15,7 +16,7 @@ const KEYS = [['W A S D', 'Move'], ['E', 'Shoot. Hold, then let go in the green.
 document.querySelector('.keys').innerHTML = KEYS.map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join('');
 
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('rimlight') || '{}'); } catch { /* storage blocked */ }
-const opt = { difficulty: ['rookie', 'pro', 'legend'].includes(saved.difficulty) ? saved.difficulty : 'rookie', quarter: [60, 120, 180].includes(saved.quarter) ? saved.quarter : 60, pick: byId(saved.pick) ? saved.pick : 'rook', team: teamById(saved.team) ? saved.team : 'tide' };
+const opt = { difficulty: ['rookie', 'pro', 'legend'].includes(saved.difficulty) ? saved.difficulty : 'rookie', quarter: [60, 120, 180].includes(saved.quarter) ? saved.quarter : 60, pick: ROSTER.some((p) => p.id === saved.pick) ? saved.pick : 'rook', team: teamById(saved.team) ? saved.team : 'tide' };
 let sides = [TEAMS[0], TEAMS[1]];
 const save = () => { try { localStorage.setItem('rimlight', JSON.stringify(opt)); } catch { /* storage blocked */ } };
 
@@ -66,10 +67,10 @@ function renderCard() {
   if (showId !== opt.pick + opt.team) { show?.dispose(); show = new Figure(d, tm); scene.add(show.root); show.cheer = 0.9; showId = opt.pick + opt.team; }
   show.root.visible = mode === 'select';
 }
-function portraits() { // real renders of each figure, drawn once
+function portraits(list) { // real renders of each figure, drawn once
   const W = 220, H = 150, rt = new THREE.WebGLRenderer({ antialias: true, alpha: true }); rt.setSize(W, H); rt.toneMapping = THREE.ACESFilmicToneMapping;
   const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(20, W / H, 0.1, 20); s.add(new THREE.HemisphereLight('#ffe2c8', '#4a5270', 2)); const l = new THREE.DirectionalLight('#fff', 2.6); l.position.set(2, 3, 4); s.add(l);
-  for (const d of ROSTER) {
+  for (const d of list) {
     const f = new Figure(d, TEAMS[0]); s.add(f.root); const p = { ...showP, heading: 0.3 }; for (let i = 0; i < 20; i++) f.update(p, { ball: { x: 0, y: 1, z: 1 } }, 0.05, 0);
     const y = 1.72 * f.s; c.position.set(0, y + 0.05, 2.5); c.lookAt(0, y, 0); rt.render(s, c);
     const b = document.createElement('button'), cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.getContext('2d').drawImage(rt.domElement, 0, 0);
@@ -77,7 +78,19 @@ function portraits() { // real renders of each figure, drawn once
   }
   rt.dispose(); rt.forceContextLoss();
 }
-portraits();
+portraits(ROSTER);
+let unlocked = false;
+async function unlock(code) {
+  if (unlocked) return true; if (!(await checkCode(code))) return false;
+  unlocked = true; portraits([ADMIN]); $('roster').classList.add('nine'); return true;
+}
+const stored = () => { try { return localStorage.getItem('rimlight-code'); } catch { return null; } };
+if (stored() && (await unlock(stored())) && saved.pick === 'admin') opt.pick = 'admin';
+$('code').onclick = () => { $('cform').hidden = false; $('cin').focus(); };
+$('cform').onsubmit = async (e) => {
+  e.preventDefault(); $('cmsg').textContent = 'Checking.';
+  if (await unlock($('cin').value)) { try { localStorage.setItem('rimlight-code', $('cin').value); } catch { /* storage blocked */ } $('cin').value = ''; opt.pick = 'admin'; save(); initAudio(); toSelect(); } else $('cmsg').textContent = 'That code is not right.';
+};
 for (const x of TEAMS) { const b = document.createElement('button'); b.dataset.id = x.id; b.setAttribute('role', 'radio'); b.style.cssText = `background:${x.main};color:${x.text}`; b.textContent = x.short; b.setAttribute('aria-label', `${x.name}, ${x.perk}`); b.title = x.name; b.onclick = () => { opt.team = x.id; sfx.ui(); save(); renderCard(); }; $('teams').append(b); }
 $('anyteam').onclick = () => { opt.team = shuffle(TEAMS.filter((x) => x.id !== opt.team))[0].id; sfx.ui(); save(); renderCard(); };
 for (const id of ['roster', 'teams']) $(id).addEventListener('keydown', (e) => { const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!k) return; e.preventDefault(); const c = [...$(id).children], b = c[(c.findIndex((x) => x.getAttribute('aria-checked') === 'true') + k + c.length) % c.length]; b.click(); b.focus(); });

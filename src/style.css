@@ -55,3 +55,6 @@ fieldset{border:0;padding:0;display:flex;gap:4px}legend{font-size:14px;margin-bo
 #lcode{width:150px;font:900 30px/1 var(--dis);letter-spacing:.12em;text-transform:uppercase;padding:11px 12px;border:0;border-radius:6px;background:var(--cream);color:var(--ink);user-select:text;-webkit-user-select:text}#lcode:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #lwait{margin-top:24px}#lshow{display:block;font:900 104px/1 var(--dis);letter-spacing:.06em;color:var(--gold);user-select:all;-webkit-user-select:all}#lmsg{font-weight:600;min-height:1.5em}
 @media(max-width:820px){#lpick{grid-template-columns:1fr;gap:22px}}
+#roster.nine{grid-template-columns:repeat(9,1fr)}#title .row{margin:0}#title .row button:not(.go){height:54px}#cform,#cform *{pointer-events:auto}#cform .row{margin-top:8px}
+#cin{width:260px;font:800 24px/1 var(--dis);letter-spacing:.08em;text-transform:uppercase;padding:14px 12px;border:0;border-radius:6px;background:var(--cream);color:var(--ink);user-select:text;-webkit-user-select:text}#cmsg{min-height:1.5em;margin-top:8px}
+@media(max-width:820px){#roster.nine{grid-template-columns:repeat(5,1fr)}}

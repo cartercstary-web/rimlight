@@ -56,4 +56,7 @@ export const colorGap = (a, b) => { const x = rgb(a.main), y = rgb(b.main); retu
 export const rivals = (t) => TEAMS.filter((x) => x !== t && colorGap(t, x) > 130);
 export const teamById = (id) => TEAMS.find((t) => t.id === id);
 export const boosted = (d, stat) => (stat ? { ...d, r: { ...d.r, [stat]: Math.min(99, d.r[stat] + 6) } } : d);
-export const byId = (id) => ROSTER.find((p) => p.id === id);
+/** Locked player: kept out of ROSTER so he never appears in the normal list or in random squads. */
+export const ADMIN = { id: 'admin', name: 'Admin', tag: 'The Owner', role: 'Locked player', num: 1, h: 2.06, build: 1.08, skin: '#a06a45', hair: 'crown', hairColor: '#17110f', shoe: '#ffd24a', extra: 'sleeve',
+  r: { three: 99, mid: 99, fin: 99, spd: 99, hnd: 99, def: 99, reb: 99 }, blurb: 'The best at everything. Only plays for the person with the code.' };
+export const byId = (id) => (id === 'admin' ? ADMIN : ROSTER.find((p) => p.id === id));
