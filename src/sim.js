@@ -569,7 +569,7 @@ export class Sim {
   }
   clearEdges() { for (const i of this.inputs) i.shoot = i.pass = i.cross = i.swap = false; }
   endQuarter() {
-    const b = this.ball; if (b.holder) { b.lastTouch = b.holder.team; b.holder = null; b.state = 'loose'; } b.shot = b.pass = b.lastShot = null;
+    const b = this.ball; if (b.holder) { b.lastTouch = b.holder.team; b.holder = null; } b.state = 'loose'; b.shot = b.pass = b.lastShot = null; // also when a pass is in the air at the buzzer
     this.emit('buzzer', { q: this.q });
     if (this.q >= 4 && this.score[0] !== this.score[1]) { this.phase = 'over'; this.players.forEach((p) => { p.state = 'move'; p.y = 0; p.vx = p.vz = 0; }); this.emit('over', {}); }
     else { this.phase = 'break'; this.phaseT = 3.4; }

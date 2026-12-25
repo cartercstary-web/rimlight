@@ -115,7 +115,7 @@ const hello = () => ({ k: 'hi', pick: opt.pick, team: opt.team });
 const flip = (t) => ({ ...t, main: t.trim, trim: t.main, text: t.main });
 const kit = (id, alt) => { const t = teamById(id) || TEAMS[0]; return alt ? flip(t) : t; };
 function leave() { if (net) { net.close(); net = null; } me = 0; iPaused = false; theirs = null; outEv = []; }
-function begin(o) { iPaused = false; outEv = []; lastInput = ''; newSim(false, o); $('again').disabled = false; $('again').textContent = 'Play again'; setMode('play'); camX = 0; if (document.hidden) pause(); }
+function begin(o) { if (joinCode) { joinCode = ''; $('online').textContent = 'Play a friend online'; $('online').classList.remove('go'); history.replaceState(null, '', location.pathname); } iPaused = false; outEv = []; lastInput = ''; newSim(false, o); $('again').disabled = false; $('again').textContent = 'Play again'; setMode('play'); camX = 0; if (document.hidden) pause(); }
 function hostStart() { // the host picks squads and settles jersey colours, then tells the guest
   const a = kit(opt.team), alt = colorGap(a, kit(theirs.team)) < 100; let tb = theirs.team; if (alt && colorGap(a, kit(tb, true)) < 100) tb = shuffle(rivals(a))[0].id;
   const useAlt = alt && tb === theirs.team, rest = shuffle(ROSTER.map((p) => p.id).filter((x) => x !== opt.pick && x !== theirs.pick));
