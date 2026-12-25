@@ -17,7 +17,7 @@ Right-click and left-click also work for E and R.
 
 ## Play online
 
-Choose **Play a friend online**, create a game and send the link. The other player needs no account. The two browsers connect directly over WebRTC, using PeerJS's public service to find each other. The host's browser runs the game (`src/sim.js`), and `src/sync.js` keeps the guest in step.
+Under **Play against**, pick **Player** to be matched with a random person who is also looking, or **Friend** to create a game and send the link. Nobody needs an account. The two browsers connect directly over WebRTC, using PeerJS's public service to find each other. The host's browser runs the game (`src/sim.js`), and `src/sync.js` keeps the guest in step.
 
 ## Run it
 

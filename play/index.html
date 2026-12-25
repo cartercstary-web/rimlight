@@ -20,25 +20,26 @@
     <div id="bottom">
       <div id="roster" role="radiogroup" aria-label="Choose your player"></div>
       <div id="opts">
-        <fieldset data-k="difficulty"><legend>Difficulty</legend><button data-v="rookie">Rookie</button><button data-v="pro">Pro</button><button data-v="legend">Legend</button></fieldset>
+        <fieldset data-k="foe"><legend>Play against</legend><button data-v="bot">Bot</button><button data-v="player">Player</button><button data-v="friend">Friend</button><button data-v="watch">Watch</button></fieldset>
+        <fieldset data-k="difficulty" id="diff"><legend>Difficulty</legend><button data-v="rookie">Rookie</button><button data-v="pro">Pro</button><button data-v="legend">Legend</button></fieldset>
         <fieldset data-k="quarter"><legend>Quarter length</legend><button data-v="60">1 min</button><button data-v="120">2 min</button><button data-v="180">3 min</button></fieldset>
-        <button id="online">Play a friend online</button><button class="go" id="start">Start game</button>
+        <button class="go" id="start">Start game</button>
       </div>
     </div>
   </section>
   <section id="shop" class="screen" hidden>
-    <div id="shead"><h2>Skin shop</h2><p>You have <b class="coins"></b>. <span id="snote">Earn more by playing. It's game money only, never real money.</span></p></div>
+    <div id="shead"><h2 id="shname">Skin shop</h2><p>You have <b class="coins"></b>. <span id="snote">Earn more by playing. It's game money only, never real money.</span></p></div>
     <div id="sstage"></div>
-    <div id="slist"><div id="sgrid" role="radiogroup" aria-label="Choose a skin"></div></div>
+    <div id="slist"><div id="sgrid" role="radiogroup" aria-label="Choose one"></div></div>
     <div id="sbar"><div><h3 id="sname"></h3><p id="sblurb" role="status"></p></div><div class="row"><button id="sback">Back</button><button class="go" id="sbuy"></button></div></div>
   </section>
   <section id="cbox" class="screen modal" hidden><div class="panel"><h2>Player code</h2><form id="cform"><label for="cin">Type your code to unlock the hidden player</label><div class="row"><input id="cin" maxlength="20" autocomplete="off" spellcheck="false"><button class="go">Unlock</button><button type="button" id="cback">Back</button></div><p id="cmsg" role="status"></p></form></div></section>
   <section id="lobby" class="screen modal" hidden><div class="panel">
-    <h2>Play online</h2><p id="lme"></p>
+    <h2 id="ltitle">Play online</h2><p id="lme"></p>
     <div id="lpick"><div><h3>Start a game</h3><p>You get a link to send to anyone. They need a computer with a keyboard, but no account. You both play on the map you picked.</p><button class="go" id="lhost">Create game</button></div>
     <form id="lform"><h3>Join a game</h3><label for="lcode">Five-character code from the other player</label><div class="row"><input id="lcode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="go">Join</button></div></form></div>
     <div id="lwait" hidden><p>Your game code</p><b id="lshow"></b><div class="row"><button class="go" id="lcopy">Copy invite link</button></div></div>
-    <p id="lmsg" role="status"></p><div class="row"><button id="lback">Back</button></div></div></section>
+    <p id="lmsg" role="status"></p><p id="lnote" hidden>Random matches connect your computer straight to the other player's, so their computer can see your internet address (IP). There is no chat, and they never see your name.</p><div class="row"><button class="go" id="lfind">Find a player</button><button id="lbot">Play a bot instead</button><button id="lback">Back</button></div></div></section>
   <section id="hud" hidden>
     <div id="topbar"><div id="bug"><div class="tm t0"><span></span><b id="s0">0</b></div><div class="mid"><strong id="clk">1:00</strong><small id="qtr">Q1</small></div><div class="tm t1"><b id="s1">0</b><span></span></div><div id="sc">24</div></div></div>
     <div id="botbar"><div id="me"><b id="mename"></b><div class="bar"><i id="stam"></i></div></div><div id="say"><small id="hint"></small><div id="call" aria-live="polite"></div></div></div>

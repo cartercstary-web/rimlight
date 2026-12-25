@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { ROSTER, TEAMS, rivals, teamById } from './roster.js';
 import { Sim } from './sim.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildCourt, MAPS } from './court.js';
 import { Figure, makeBall } from './figure.js';
 
@@ -30,10 +31,10 @@ function portraits() {
 
 function live() {
   const cv = $('live'), r = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping;
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 2, 0.1, 400), ball = makeBall(); scene.add(ball);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 2, 0.1, 400), ball = makeBall(); scene.add(ball); { const pm = new THREE.PMREMGenerator(r); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.32; pm.dispose(); }
   let court, sim, figs = [], sides, acc = 0, t = 0, x = 0, last = 0, seen = true;
   const start = () => {
-    figs.forEach((f) => f.dispose()); court?.dispose(); court = buildCourt(scene, pick(Object.keys(MAPS))); const a = pick(TEAMS), ids = ROSTER.map((p) => p.id).sort(() => Math.random() - 0.5); sides = [a, pick(rivals(a))];
+    figs.forEach((f) => f.dispose()); court?.dispose(); court = buildCourt(scene, pick(Object.keys(MAPS))); const a = pick(TEAMS), ids = ROSTER.map((p) => p.id).sort(() => Math.random() - 0.5); sides = [a, pick(rivals(a))]; court.setHome(a);
     sim = new Sim({ home: ids.slice(0, 3), away: ids.slice(3, 6), boosts: sides.map((k) => k.stat), quarter: 120, demo: true }); figs = sim.players.map((p) => { const f = new Figure(p.d, sides[p.team]); scene.add(f.root); return f; });
   };
   const size = () => { const w = cv.clientWidth, h = cv.clientHeight; r.setPixelRatio(Math.min(devicePixelRatio, 1.5)); r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };

@@ -2,9 +2,10 @@ import '@fontsource/big-shoulders-display/latin-800.css'; import '@fontsource/bi
 import '@fontsource/barlow/latin-500.css'; import '@fontsource/barlow/latin-600.css'; import '@fontsource/barlow/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
-import { ROSTER, ADMIN, TEAMS, byId, teamById, boosted, rivals, colorGap } from './roster.js';
+import { ROSTER, STARS, ADMIN, TEAMS, byId, teamById, boosted, rivals, colorGap } from './roster.js';
 import { Sim, METER, IDEAL, HOOP_X } from './sim.js';
-import { SKINS, wallet, reward, buy, wear, skinById } from './skins.js';
+import { SKINS, wallet, reward, buy, sign, wear, skinById } from './skins.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Recorder, sample, speed } from './replay.js';
 import { checkCode } from './unlock.js';
 import { Link, cleanCode } from './net.js';
@@ -18,13 +19,13 @@ const KEYS = [['W A S D', 'Move'], ['E', 'Shoot. Hold, then let go in the green.
 document.querySelector('.keys').innerHTML = KEYS.map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join('');
 
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('rimlight') || '{}'); } catch { /* storage blocked */ }
-const opt = { difficulty: ['rookie', 'pro', 'legend'].includes(saved.difficulty) ? saved.difficulty : 'rookie', quarter: [60, 120, 180].includes(saved.quarter) ? saved.quarter : 60, pick: ROSTER.some((p) => p.id === saved.pick) ? saved.pick : 'rook', team: teamById(saved.team) ? saved.team : 'tide', map: Object.hasOwn(MAPS, saved.map) ? saved.map : 'rooftop', replays: saved.replays !== false };
+const opt = { difficulty: ['rookie', 'pro', 'legend'].includes(saved.difficulty) ? saved.difficulty : 'rookie', quarter: [60, 120, 180].includes(saved.quarter) ? saved.quarter : 60, pick: ROSTER.some((p) => p.id === saved.pick) ? saved.pick : 'rook', star: STARS.some((p) => p.id === saved.pick) ? saved.pick : null, team: teamById(saved.team) ? saved.team : 'tide', map: Object.hasOwn(MAPS, saved.map) ? saved.map : 'rooftop', replays: saved.replays !== false, foe: 'bot', met: saved.met === true };
 // Coins and skins live in this browser. Always reread before changing, so two open tabs cannot undo each other.
 let unlocked = false; // the player code also opens every skin and a billion coins
-let purse; const readPurse = () => { let r = null; try { r = JSON.parse(localStorage.getItem('rimlight-shop')); } catch { r = purse; } purse = wallet(r); if (unlocked) { purse.owned = SKINS.map((s) => s.id); purse.coins = Math.max(purse.coins, 1e9); } return purse; };
+let purse; const readPurse = () => { let r = null; try { r = JSON.parse(localStorage.getItem('rimlight-shop')); } catch { r = purse; } purse = wallet(r); if (unlocked) { purse.owned = SKINS.map((s) => s.id); purse.stars = STARS.map((s) => s.id); purse.coins = Math.max(purse.coins, 1e9); } return purse; };
 const savePurse = () => { try { localStorage.setItem('rimlight-shop', JSON.stringify(purse)); } catch { /* storage blocked */ } showCoins(); };
 const showCoins = () => document.querySelectorAll('.coins').forEach((e) => (e.textContent = `${purse.coins.toLocaleString('en-US')} coin${purse.coins === 1 ? '' : 's'}`));
-const worn = (p) => purse.wear[p] || 'classic'; readPurse(); showCoins();
+const worn = (p) => purse.wear[p] || 'classic'; readPurse(); showCoins(); if (purse.stars.includes(opt.star)) opt.pick = opt.star; delete opt.star;
 let sides = [TEAMS[0], TEAMS[1]], rec = new Recorder(), rp = null, autoAt = -99;
 const save = () => { try { localStorage.setItem('rimlight', JSON.stringify(opt)); } catch { /* storage blocked */ } };
 
@@ -32,8 +33,9 @@ await Promise.all(['800', '900'].map((w) => document.fonts.load(`${w} 40px "Big 
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' }); }
 catch (e) { $('title').querySelector('p').textContent = 'This game needs WebGL. Turn on hardware acceleration in your browser settings, then reload.'; $('play').hidden = true; throw e; }
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
+renderer.debug.checkShaderErrors = import.meta.env.DEV; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(36, 1, 0.1, 400);
+{ const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.32; pm.dispose(); } // soft reflections on skin, wood and the ball
 let court = buildCourt(scene, opt.map), mapId = opt.map;
 function setMap(id) { if (id === mapId || !Object.hasOwn(MAPS, id)) return; court.dispose(); court = buildCourt(scene, (mapId = id)); }
 const ball = makeBall(); scene.add(ball);
@@ -56,12 +58,15 @@ addEventListener('resize', size); size();
 let sim, figs = [], show, showId, slow = 0, shake = 0, freezeT = 0, gradeT = 0, gradePos = new THREE.Vector3();
 const showP = { x: 0, y: 0, z: 0, vx: 0, vz: 0, heading: 0.35, state: 'move', t: 0, side: -1, sideV: -1, phase: 0, passT: 0 };
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-function newSim(demo, on) {
+let watching = false; // the computer plays both teams and you sit back
+function newSim(demo, on, watch = false) {
+  watching = watch;
   figs.forEach((f) => f.dispose()); endT = 0; gradeT = 0; callT = 0; $('call').classList.remove('on');
   const rest = shuffle(ROSTER.map((p) => p.id).filter((id) => demo || id !== opt.pick)), home = demo ? rest.splice(0, 3) : [opt.pick, ...rest.splice(0, 2)];
   if (on) { sides = on.sides; sim = new Sim({ home: on.home, away: on.away, boosts: sides.map((x) => x.stat), quarter: on.quarter, online: true }); } else {
   const mine = demo ? shuffle([...TEAMS])[0] : teamById(opt.team); sides = [mine, shuffle(rivals(mine))[0]];
-  sim = new Sim({ home, away: rest.slice(0, 3), boosts: sides.map((x) => x.stat), difficulty: opt.difficulty, quarter: demo ? 180 : opt.quarter, demo }); }
+  sim = new Sim({ home, away: rest.slice(0, 3), boosts: sides.map((x) => x.stat), difficulty: opt.difficulty, quarter: demo ? 180 : opt.quarter, demo: demo || watch }); }
+  if (!demo || mode === 'title') court.setHome(sides[0]); // you always play on your own floor; online it is the host's
   const looks = on ? { 0: on.skins[0], 3: on.skins[1] } : demo ? {} : { 0: worn(opt.pick) };
   figs = sim.players.map((p, i) => { const f = new Figure(p.d, sides[p.team], looks[i]); scene.add(f.root); return f; }); trailPts = []; slow = 0; acc = 0; rec = new Recorder(); autoAt = -99; rp = null;
   sides.forEach((x, i) => { const e = document.querySelector(`.t${i}`); e.style.background = x.main; e.style.color = x.text; e.querySelector('span').textContent = x.short; });
@@ -77,65 +82,84 @@ function setMode(m) {
 
 // ---------- player select ----------
 function renderCard() {
-  setMap(opt.map);
-  const tm = teamById(opt.team), d = boosted(byId(opt.pick), tm.stat), r = d.r;
+  setMap(opt.map); court.setHome(teamById(opt.team));
+  const tm = teamById(opt.team), who = mode === 'shop' && shopping === 'players' ? tryP : opt.pick, d = boosted(byId(who), tm.stat), r = d.r;
   $('card').innerHTML = `<div class="role">${d.role}, "${d.tag}"</div><h2>${d.name}</h2><p>${d.blurb}</p>` + [['Three', r.three], ['Mid-range', r.mid], ['Finishing', r.fin], ['Speed', r.spd], ['Handles', r.hnd], ['Defense', r.def], ['Rebounds', r.reb]].map(([n, v]) => `<div class="rt"><span>${n}</span><i style="--v:${v}%;--c:${v >= 85 ? '#3ddc84' : v >= 60 ? 'var(--gold)' : '#e2694d'}"></i><b>${v}</b></div>`).join('');
+  const star = STARS.find((s) => s.id === opt.pick), more = $('more'); more.setAttribute('aria-checked', !!star); more.tabIndex = star ? 0 : -1; more.lastChild.textContent = star ? star.name.split(' ')[0] : 'More'; more.setAttribute('aria-label', star ? `${star.name}. Change star player` : 'More players'); if (star && more.dataset.star !== star.id) { more.dataset.star = star.id; portraits([star], more.querySelector('canvas')); }
   document.querySelectorAll('#roster button[data-id]').forEach((b) => { const on = b.dataset.id === opt.pick; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
-  document.querySelectorAll('fieldset').forEach((f) => f.querySelectorAll('button').forEach((b) => { const on = String(opt[f.dataset.k]) === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }));
+  startText(); document.querySelectorAll('fieldset').forEach((f) => f.querySelectorAll('button').forEach((b) => { const on = String(opt[f.dataset.k]) === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }));
   $('tname').textContent = tm.name; $('tperk').textContent = `Whole squad: ${tm.perk}`;
   document.querySelectorAll('#teams button').forEach((b) => { const on = b.dataset.id === opt.team; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
-  const look = mode === 'shop' ? tryOn : worn(opt.pick), key = [opt.pick, opt.team, look].join();
+  const look = mode === 'shop' && shopping === 'skins' ? tryOn : worn(who), key = [who, opt.team, look].join();
   if (showId !== key) { show?.dispose(); show = new Figure(d, tm, look); scene.add(show.root); show.cheer = 0.9; showId = key; }
   show.root.visible = posing();
 }
-function portraits(list) { // real renders of each figure, drawn once
-  const W = 220, H = 150, rt = new THREE.WebGLRenderer({ antialias: true, alpha: true }); rt.setSize(W, H); rt.toneMapping = THREE.ACESFilmicToneMapping;
-  const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(20, W / H, 0.1, 20); s.add(new THREE.HemisphereLight('#ffe2c8', '#4a5270', 2)); const l = new THREE.DirectionalLight('#fff', 2.6); l.position.set(2, 3, 4); s.add(l);
-  for (const d of list) {
-    const f = new Figure(d, TEAMS[0]); s.add(f.root); const p = { ...showP, heading: 0.3 }; for (let i = 0; i < 20; i++) f.update(p, { ball: { x: 0, y: 1, z: 1 } }, 0.05, 0);
-    const y = 1.72 * f.s; c.position.set(0, y + 0.05, 2.5); c.lookAt(0, y, 0); rt.render(s, c);
-    const b = document.createElement('button'), cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.getContext('2d').drawImage(rt.domElement, 0, 0);
-    b.dataset.id = d.id; b.setAttribute('role', 'radio'); b.append(cv, d.name.split(' ')[0]); b.setAttribute('aria-label', `${d.name}, ${d.role}`); b.onclick = () => { opt.pick = d.id; sfx.ui(); save(); renderCard(); }; $('roster').append(b); f.dispose();
-  }
-  rt.dispose(); rt.forceContextLoss();
+function portraits(list, into) { // the buttons appear at once; their pictures are drawn once the page is up
+  const W = 220, H = 150, jobs = list.map((d) => {
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; if (into) { into.replaceWith(cv); return [d, cv]; }
+    const b = document.createElement('button'); b.dataset.id = d.id; b.setAttribute('role', 'radio'); b.append(cv, d.name.split(' ')[0]); b.setAttribute('aria-label', `${d.name}, ${d.role}`); b.onclick = () => { opt.pick = d.id; sfx.ui(); save(); renderCard(); }; $('roster').append(b); return [d, cv];
+  });
+  setTimeout(() => {
+    const rt = new THREE.WebGLRenderer({ antialias: true, alpha: true }); rt.debug.checkShaderErrors = false; rt.setSize(W, H); rt.toneMapping = THREE.ACESFilmicToneMapping;
+    const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(20, W / H, 0.1, 20); s.add(new THREE.HemisphereLight('#ffe2c8', '#4a5270', 2)); const l = new THREE.DirectionalLight('#fff', 2.6); l.position.set(2, 3, 4); s.add(l);
+    for (const [d, cv] of jobs) {
+      const f = new Figure(d, TEAMS[0]); s.add(f.root); const p = { ...showP, heading: 0.3 }; for (let i = 0; i < 20; i++) f.update(p, { ball: { x: 0, y: 1, z: 1 } }, 0.05, 0);
+      const y = 1.72 * f.s; c.position.set(0, y + 0.05, 2.5); c.lookAt(0, y, 0); rt.render(s, c); cv.getContext('2d').drawImage(rt.domElement, 0, 0); f.dispose();
+    }
+    rt.dispose(); rt.forceContextLoss();
+  }, 60);
 }
 portraits(ROSTER);
+{ const b = document.createElement('button'), i = document.createElement('b'), n = document.createElement('span'); b.id = 'more'; i.textContent = '+'; b.append(document.createElement('canvas'), i, n); b.setAttribute('role', 'radio'); b.onclick = () => openPlayers(); $('roster').append(b); }
 
 // ---------- skin shop ----------
-let tryOn = 'classic';
+let tryOn = 'classic', shopping = 'skins', tryP = STARS[0].id;
 function drawShop() { // the chosen player wearing each skin
   const W = 220, H = 150, d = byId(opt.pick), tm = teamById(opt.team), rt = new THREE.WebGLRenderer({ antialias: true, alpha: true }); rt.setSize(W, H); rt.toneMapping = THREE.ACESFilmicToneMapping;
   const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(17, W / H, 0.1, 20), l = new THREE.DirectionalLight('#fff', 2.6); l.position.set(2, 3, 4); s.add(new THREE.HemisphereLight('#ffe2c8', '#4a5270', 2), l);
-  $('sgrid').replaceChildren(...SKINS.map((k) => {
-    const f = new Figure(d, tm, k.id); s.add(f.root); const p = { ...showP, heading: 0.3 }; for (let i = 0; i < 20; i++) f.update(p, { ball: { x: 0, y: 1, z: 1 } }, 0.05, 0);
+  const people = shopping === 'players'; $('sgrid').classList.toggle('people', people); $('shname').textContent = people ? 'Star players' : 'Skin shop';
+  $('sgrid').replaceChildren(...(people ? STARS : SKINS).map((k) => {
+    const f = people ? new Figure(k, tm) : new Figure(d, tm, k.id); s.add(f.root); const p = { ...showP, heading: 0.3 }; for (let i = 0; i < 20; i++) f.update(p, { ball: { x: 0, y: 1, z: 1 } }, 0.05, 0);
     const y = 1.62 * f.s; c.position.set(0, y + 0.05, 2.7); c.lookAt(0, y, 0); rt.render(s, c);
     const b = document.createElement('button'), cv = document.createElement('canvas'), n = document.createElement('span'), t = document.createElement('small'); cv.width = W; cv.height = H; cv.getContext('2d').drawImage(rt.domElement, 0, 0); f.dispose();
-    n.textContent = k.name; b.dataset.id = k.id; b.setAttribute('role', 'radio'); b.append(cv, n, t); b.onclick = () => { tryOn = k.id; sfx.ui(); renderShop(); }; return b;
+    n.textContent = people ? k.name.split(' ')[0] : k.name; b.dataset.id = k.id; b.setAttribute('role', 'radio'); b.append(cv, n, t); b.onclick = () => { people ? (tryP = k.id) : (tryOn = k.id); sfx.ui(); renderShop(); }; return b;
   }));
   rt.dispose(); rt.forceContextLoss();
 }
+const NAMES = { three: 'Three', mid: 'Mid-range', fin: 'Finishing', spd: 'Speed', hnd: 'Handles', def: 'Defense', reb: 'Rebounds' };
+function renderPlayers(said) {
+  const k = byId(tryP), has = purse.stars.includes(k.id), on = opt.pick === k.id, short = k.price - purse.coins, first = k.name.split(' ')[0], best = Object.entries(k.r).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, v]) => `${NAMES[n]} ${v}`).join(', '); showCoins();
+  $('sname').textContent = k.name; $('sblurb').textContent = said || `${k.role}. ${best}. ${!has && short > 0 ? `You need ${short} more coin${short === 1 ? '' : 's'}.` : k.blurb}`;
+  $('sbuy').textContent = on ? `Playing as ${first}` : has ? `Play as ${first}` : `Unlock for ${k.price} coins`; $('sbuy').disabled = on || (!has && short > 0);
+  $('sgrid').querySelectorAll('button').forEach((b) => { const s = byId(b.dataset.id), sel = s.id === k.id; b.setAttribute('aria-checked', sel); b.tabIndex = sel ? 0 : -1; b.querySelector('small').textContent = opt.pick === s.id ? 'Playing' : purse.stars.includes(s.id) ? 'Unlocked' : `${s.price} coins`; });
+  renderCard();
+}
 function renderShop(said) {
+  if (shopping === 'players') return renderPlayers(said);
   const k = skinById(tryOn), has = purse.owned.includes(k.id), on = worn(opt.pick) === k.id, short = k.price - purse.coins, first = byId(opt.pick).name.split(' ')[0]; showCoins();
   $('sname').textContent = k.name; $('sblurb').textContent = said || (!has && short > 0 ? `${k.blurb} You need ${short} more coin${short === 1 ? '' : 's'}.` : k.blurb);
   $('sbuy').textContent = on ? `${first} is wearing it` : has ? `Wear it on ${first}` : `Buy for ${k.price} coins`; $('sbuy').disabled = on || (!has && short > 0);
   $('sgrid').querySelectorAll('button').forEach((b) => { const s = skinById(b.dataset.id), sel = s.id === k.id; b.setAttribute('aria-checked', sel); b.tabIndex = sel ? 0 : -1; b.querySelector('small').textContent = worn(opt.pick) === s.id ? 'Wearing' : purse.owned.includes(s.id) ? 'Owned' : `${s.price} coins`; });
   renderCard();
 }
-$('shopgo').onclick = () => { initAudio(); sfx.ui(); readPurse(); tryOn = worn(opt.pick); setMode('shop'); drawShop(); renderShop(); };
-const leaveShop = () => { sfx.ui(); setMode('select'); renderCard(); $('shopgo').focus(); }; $('sback').onclick = leaveShop;
+function openPlayers() { initAudio(); sfx.ui(); readPurse(); shopping = 'players'; if (STARS.some((s) => s.id === opt.pick)) tryP = opt.pick; setMode('shop'); drawShop(); renderShop(); }
+$('shopgo').onclick = () => { initAudio(); sfx.ui(); readPurse(); shopping = 'skins'; tryOn = worn(opt.pick); setMode('shop'); drawShop(); renderShop(); };
+const leaveShop = () => { sfx.ui(); setMode('select'); renderCard(); (shopping === 'players' ? $('more') : $('shopgo')).focus(); }; $('sback').onclick = leaveShop;
 $('sbuy').onclick = () => { // buying puts it straight on
-  readPurse(); const k = skinById(tryOn), had = purse.owned.includes(k.id); if (!had && !buy(purse, k.id)) return renderShop();
+  readPurse(); if (shopping === 'players') { const s = byId(tryP), had = purse.stars.includes(s.id); if (!had && !sign(purse, s.id)) return renderShop(); savePurse(); opt.pick = s.id; save(); had ? sfx.ui() : sfx.perfect(); if (show) show.cheer = 1.4; return renderShop(had ? '' : `You unlocked ${s.name}. Press Back to start a game.`); }
+  const k = skinById(tryOn), had = purse.owned.includes(k.id); if (!had && !buy(purse, k.id)) return renderShop();
   wear(purse, opt.pick, k.id); savePurse(); had ? sfx.ui() : sfx.perfect(); if (show) show.cheer = 1.4; renderShop(had ? '' : `You bought ${k.name}. It works on every player you pick.`);
 };
 async function unlock(code) {
   if (unlocked) return true; if (!(await checkCode(code))) return false;
-  unlocked = true; readPurse(); savePurse(); $('snote').textContent = 'Your code unlocked every skin.'; $('locktile')?.remove(); $('code').hidden = true; portraits([ADMIN]); $('roster').classList.add('nine'); return true;
+  unlocked = true; readPurse(); savePurse(); $('snote').textContent = 'Your code unlocked everything.'; $('locktile')?.remove(); $('code').hidden = true; portraits([ADMIN]); $('roster').classList.add('nine'); return true;
 }
 const stored = () => { try { return localStorage.getItem('rimlight-code'); } catch { return null; } };
-if (stored() && (await unlock(stored())) && saved.pick === 'admin') opt.pick = 'admin';
 const openCode = () => { $('cbox').hidden = false; $('cmsg').textContent = ''; $('cin').focus(); }, closeCode = () => { $('cbox').hidden = true; };
 $('code').onclick = openCode; $('cback').onclick = closeCode;
 if (!unlocked) { const b = document.createElement('button'), i = document.createElement('b'); b.id = 'locktile'; i.textContent = '?'; b.append(i, 'Enter code'); b.onclick = openCode; $('roster').append(b); $('roster').classList.add('nine'); } else $('code').hidden = true;
+// Checking a saved code takes a moment, so it never holds up the page.
+if (stored()) { const first = opt.pick; $('code').hidden = true; unlock(stored()).then((ok) => { if (!ok) { $('code').hidden = false; return; } if (saved.pick === 'admin' && opt.pick === first && mode !== 'play') opt.pick = 'admin'; if (mode === 'select') renderCard(); }); }
 $('cform').onsubmit = async (e) => {
   e.preventDefault(); $('cmsg').textContent = 'Checking.';
   if (await unlock($('cin').value)) { try { localStorage.setItem('rimlight-code', $('cin').value); } catch { /* storage blocked */ } $('cin').value = ''; opt.pick = 'admin'; save(); closeCode(); initAudio(); toSelect(); } else $('cmsg').textContent = 'That code is not right.';
@@ -145,9 +169,9 @@ $('anyteam').onclick = () => { opt.team = shuffle(TEAMS.filter((x) => x.id !== o
 for (const id of ['roster', 'teams', 'sgrid']) $(id).addEventListener('keydown', (e) => { const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!k) return; e.preventDefault(); const c = [...$(id).querySelectorAll('[data-id]')], b = c[(c.findIndex((x) => x.getAttribute('aria-checked') === 'true') + k + c.length) % c.length]; b.click(); b.focus(); });
 document.querySelectorAll('fieldset button').forEach((b) => (b.onclick = () => { const k = b.parentElement.dataset.k; opt[k] = k === 'quarter' ? +b.dataset.v : b.dataset.v; sfx.ui(); save(); renderCard(); }));
 const toSelect = () => { leave(); newSim(true); setMode('select'); renderCard(); };
-const startGame = () => { initAudio(); setMap(opt.map); newSim(false); setMode('play'); camX = 0; };
+const startGame = (watch = false) => { initAudio(); setMap(opt.map); newSim(false, null, watch); $('again').textContent = watch ? 'Watch another' : 'Play again'; $('again').disabled = false; setMode('play'); camX = 0; };
 $('play').onclick = () => { initAudio(); sfx.ui(); toSelect(); };
-$('start').onclick = startGame; $('again').onclick = () => { if (!net) startGame(); else if (net.role === 'host') hostStart(); else { net.send({ k: 'again' }); $('again').textContent = 'Asking the host'; $('again').disabled = true; } }; $('change').onclick = $('quit').onclick = toSelect; $('resume').onclick = () => resume();
+$('start').onclick = () => { if (opt.foe === 'bot') startGame(); else if (opt.foe === 'watch') startGame(true); else if (opt.foe === 'friend') openLobby(); else findPlayer(!opt.met); }; $('again').onclick = () => { if (!net) startGame(watching); else if (net.role === 'host') hostStart(); else { net.send({ k: 'again' }); $('again').textContent = 'Asking for a rematch'; $('again').disabled = true; } }; $('change').onclick = $('quit').onclick = toSelect; $('resume').onclick = () => resume();
 const mute = () => { setMuted(!isMuted()); $('mute').textContent = `Sound: ${isMuted() ? 'off' : 'on'}`; }; $('mute').onclick = mute;
 
 // ---------- online ----------
@@ -156,7 +180,7 @@ const hello = () => ({ k: 'hi', pick: opt.pick, team: opt.team, skin: worn(opt.p
 const flip = (t) => ({ ...t, main: t.trim, trim: t.main, text: t.main });
 const kit = (id, alt) => { const t = teamById(id) || TEAMS[0]; return alt ? flip(t) : t; };
 function leave() { if (net) { net.close(); net = null; } me = 0; iPaused = false; theirs = null; outEv = []; }
-function begin(o) { if (joinCode) { joinCode = ''; $('online').textContent = 'Play a friend online'; $('online').classList.remove('go'); history.replaceState(null, '', location.pathname); } iPaused = false; outEv = []; lastInput = ''; newSim(false, o); $('again').disabled = false; $('again').textContent = 'Play again'; setMode('play'); camX = 0; if (document.hidden) pause(); }
+function begin(o) { if (joinCode) { joinCode = ''; history.replaceState(null, '', location.pathname); } iPaused = false; outEv = []; lastInput = ''; newSim(false, o); $('again').disabled = false; $('again').textContent = 'Play again'; setMode('play'); camX = 0; if (document.hidden) pause(); }
 function hostStart() { // the host picks squads and settles jersey colours, then tells the guest
   const a = kit(opt.team), alt = colorGap(a, kit(theirs.team)) < 100; let tb = theirs.team; if (alt && colorGap(a, kit(tb, true)) < 100) tb = shuffle(rivals(a))[0].id;
   const useAlt = alt && tb === theirs.team, rest = shuffle(ROSTER.map((p) => p.id).filter((x) => x !== opt.pick && x !== theirs.pick));
@@ -174,6 +198,18 @@ function onMessage(m) {
   } else if (m.k === 'go' && squad(m.home) && squad(m.away)) { me = 1; setMap(m.map); begin({ home: m.home, away: m.away, sides: [kit(m.ta), kit(m.tb, !!m.alt)], quarter: [60, 120, 180].includes(m.quarter) ? m.quarter : 60, skins: [0, 1].map((i) => skinById(m.skins?.[i]).id) }); }
   else if (m.k === 's' && (mode === 'play' || mode === 'over')) receive(sim, m);
 }
+// Random opponents
+let lookT = 0;
+function findPlayer(ask) {
+  leave(); initAudio(); $('lobby').hidden = false; $('lpick').hidden = $('lwait').hidden = true; $('ltitle').textContent = ask ? 'Play a random person' : 'Finding a player'; $('lme').textContent = `You are ${byId(opt.pick).name}, playing for ${teamById(opt.team).name}.`;
+  $('lnote').hidden = false; $('lbot').hidden = false; $('lfind').hidden = !ask; $('lfind').textContent = 'Find a player'; clearTimeout(lookT);
+  if (ask) { $('lmsg').textContent = 'We match you with someone else who is looking for a game right now.'; $('lfind').focus(); return; }
+  $('lmsg').textContent = 'Looking for someone. The game starts by itself, so keep this tab open.'; $('lbot').focus(); lookT = setTimeout(() => { if (net?.random && !net.ready) $('lmsg').textContent = 'Nobody else is looking right now. Keep waiting, or play a bot.'; }, 20000);
+  const l = (net = new Link('find', { code() {}, open: () => { if (l !== net) return; if (l.role === 'join') l.send(hello()); $('lmsg').textContent = 'Found someone. Starting the game.'; }, message: (m) => { if (l === net) onMessage(m); },
+    fail: (why) => { if (l !== net) return; net = null; clearTimeout(lookT); if (!posing()) toSelect(); findPlayer(true); $('ltitle').textContent = 'Play online'; $('lmsg').textContent = why; $('lfind').textContent = 'Find another player'; } })); l.find();
+}
+$('lfind').onclick = () => { opt.met = true; save(); sfx.ui(); findPlayer(); }; $('lbot').onclick = () => { leave(); opt.foe = 'bot'; startGame(); };
+const startText = () => { $('diff').hidden = opt.foe !== 'bot'; $('start').textContent = opt.foe === 'player' ? 'Find a player' : opt.foe === 'friend' ? (joinCode ? `Join game ${joinCode}` : 'Invite a friend') : opt.foe === 'watch' ? 'Watch a game' : 'Start game'; };
 function connect(role, code) {
   leave(); initAudio(); $('lpick').hidden = true; $('lmsg').textContent = role === 'host' ? 'Setting up your game.' : 'Connecting to the other player.';
   const l = (net = new Link(role, {
@@ -184,11 +220,11 @@ function connect(role, code) {
   })); l.start(code);
 }
 function openLobby(msg = '') {
-  $('lobby').hidden = false; $('lpick').hidden = false; $('lwait').hidden = true; $('lmsg').textContent = msg; $('lcode').value = joinCode;
+  $('lobby').hidden = false; $('lpick').hidden = false; $('lwait').hidden = $('lnote').hidden = $('lfind').hidden = $('lbot').hidden = true; $('ltitle').textContent = 'Play a friend'; $('lmsg').textContent = msg; $('lcode').value = joinCode;
   $('lme').textContent = `You are ${byId(opt.pick).name}, playing for ${teamById(opt.team).name}. Go back to change that.`; (joinCode ? $('lform').querySelector('button') : $('lhost')).focus();
 }
 let joinCode = cleanCode(new URLSearchParams(location.search).get('join'));
-$('online').onclick = () => openLobby(); $('lhost').onclick = () => connect('host'); $('lback').onclick = () => { leave(); $('lobby').hidden = true; };
+$('lhost').onclick = () => connect('host'); $('lback').onclick = () => { leave(); $('lobby').hidden = true; };
 $('lform').onsubmit = (e) => { e.preventDefault(); const c = cleanCode($('lcode').value); if (c.length !== 5) { $('lmsg').textContent = 'The code has five letters and numbers.'; return; } joinCode = c; connect('join', c); };
 $('lcopy').onclick = async () => { const u = `${location.origin}/play/?join=${$('lshow').textContent}`; try { await navigator.clipboard.writeText(u); $('lcopy').textContent = 'Link copied'; } catch { $('lmsg').textContent = `Send this link: ${u}`; } };
 addEventListener('pagehide', () => net?.close());
@@ -219,7 +255,7 @@ addEventListener('keyup', (e) => { down.delete(e.code); if (e.code === 'KeyE') s
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('mousedown', (e) => { if (mode !== 'play') return; e.preventDefault(); if (e.button === 2 || (e.button === 0 && e.ctrlKey)) { edge.shoot = true; shootHeld = true; } else if (e.button === 0) edge.pass = true; });
 addEventListener('mouseup', (e) => { if (e.button === 2 || e.button === 0) shootHeld = false; });
-addEventListener('blur', () => { if (net) clearInput(); else pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('blur', () => { if (net || watching) clearInput(); else pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 function feed() {
   const i = sim.inputs[me], k = (...c) => c.some((x) => down.has(x)); i.mx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'); i.mz = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'); i.sprint = k('ShiftLeft', 'ShiftRight'); i.shootHeld = shootHeld;
   if (me === 1) { // guest: send controls, with the shot timing seen on this screen
@@ -280,9 +316,9 @@ function events() {
 let endT = 0;
 function finish() {
   rec.flush(); $('highs').hidden = !rec.clips.length;
-  const [a, b] = sim.score; setMode('over'); $('res').textContent = (me ? b > a : a > b) ? 'You win' : 'You lose'; const who = sides.map((s, i) => (sides[0].name === sides[1].name ? `${s.name} (${i === me ? 'you' : 'opponent'})` : s.name)); $('ressub').textContent = `${who[0]} ${a}, ${who[1]} ${b}${sim.q > 4 ? ' in overtime' : ''}`;
-  const mine = opt.pick, won = me ? b > a : a > b, pay = reward({ points: me ? b : a, won, difficulty: opt.difficulty, online: !!net }); readPurse(); purse.coins += pay.total; savePurse();
-  $('earn').textContent = `You earned ${pay.total} coins: ${pay.finish} for finishing, ${pay.points} for points${pay.win ? `, ${pay.win} for the win` : ''}. You now have ${purse.coins.toLocaleString('en-US')}.`;
+  const [a, b] = sim.score; setMode('over'); $('res').textContent = (me ? b > a : a > b) ? 'You win' : 'You lose'; if (watching) $('res').textContent = `${sides[a > b ? 0 : 1].name} win`; const who = sides.map((s, i) => (sides[0].name === sides[1].name ? `${s.name} (${i === me ? 'you' : 'opponent'})` : s.name)); $('ressub').textContent = `${who[0]} ${a}, ${who[1]} ${b}${sim.q > 4 ? ' in overtime' : ''}`;
+  const mine = opt.pick, won = me ? b > a : a > b, pay = reward({ points: me ? b : a, won, difficulty: opt.difficulty, online: !!net }); if (!watching) { readPurse(); purse.coins += pay.total; savePurse(); }
+  $('earn').textContent = watching ? 'Play a game yourself to earn coins.' : `You earned ${pay.total} coins: ${pay.finish} for finishing, ${pay.points} for points${pay.win ? `, ${pay.win} for the win` : ''}. You now have ${purse.coins.toLocaleString('en-US')}.`;
   $('box').innerHTML = '<thead><tr><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG</th><th>3P</th></tr></thead><tbody>' + sim.players.map((p, i) => { const s = p.stats; return `<tr class="${i === 3 ? 'sep' : ''} ${p.team === me && p.d.id === mine ? 'u' : ''}"><td>${p.d.name}</td><td>${s.pts}</td><td>${s.reb}</td><td>${s.ast}</td><td>${s.stl}</td><td>${s.blk}</td><td>${s.fgm}/${s.fga}</td><td>${s.tpm}/${s.tpa}</td></tr>`; }).join('') + '</tbody>';
 }
 
@@ -290,13 +326,15 @@ function finish() {
 const v3 = new THREE.Vector3();
 function place(el, x, y, z, ox = 0, oy = 0) { v3.set(x, y, z).project(cam); el.style.transform = `translate(${((v3.x + 1) / 2 * viewW + ox).toFixed(1)}px,${((1 - v3.y) / 2 * viewH + oy).toFixed(1)}px) translate(-50%,-100%)`; }
 const txt = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };
+let seen = null;
 function hud() {
-  const u = sim.users[me], c = sim.clock, b = sim.ball; txt('s0', String(sim.score[0])); txt('s1', String(sim.score[1]));
+  const u = sim.users[me] || sim.ball.holder || sim.ball.shot?.p || sim.ball.pass?.to || seen || sim.players[0], c = sim.clock, b = sim.ball; txt('s0', String(sim.score[0])); txt('s1', String(sim.score[1]));
   txt('clk', c < 10 ? c.toFixed(1) : `${Math.floor(Math.ceil(c) / 60)}:${String(Math.ceil(c) % 60).padStart(2, '0')}`); txt('qtr', sim.q > 4 ? 'OT' : `Q${sim.q}`);
   const s = Math.max(0, Math.ceil(sim.shotClock)); txt('sc', String(s)); $('sc').classList.toggle('low', s <= 5);
   document.querySelector('.t0').classList.toggle('poss', sim.poss === 0); document.querySelector('.t1').classList.toggle('poss', sim.poss === 1);
-  txt('mename', u.d.name); $('stam').style.transform = `scaleX(${u.stamina})`;
+  seen = u; txt('mename', u.d.name); $('stam').style.transform = `scaleX(${u.stamina})`;
   $('hint').hidden = callT > 0;
+  if (watching) { txt('hint', sim.phase === 'tip' ? `Tip-off in ${Math.max(1, Math.ceil(sim.phaseT))}` : 'You are watching. Esc pauses'); for (const id of ['tagme', 'meter', 'grade']) $(id).style.visibility = 'hidden'; return; }
   txt('hint', sim.phase === 'tip' ? `Tip-off in ${Math.max(1, Math.ceil(sim.phaseT))}` : b.holder === u ? (sim.hoopDist(u) < 3.5 ? 'Press E to finish at the rim' : 'Hold E to shoot, release in the green. R passes') : sim.poss === me ? 'Get the ball' : 'E blocks, R steals, Space switches player');
   place($('tagme'), u.x, u.y + u.d.h + 0.3, u.z); 
   const m = $('meter'), on = u.state === 'shoot' && !u.released && !(me && shotDone); m.style.visibility = on ? 'visible' : 'hidden';
@@ -335,16 +373,16 @@ function drawPlayers(list, b, at, dt) { list.forEach((p, i) => figs[i].update(p,
 function rollBall(b, spin, dt) { ball.position.set(b.x, b.y, b.z); const v = Math.hypot(b.vx, b.vz); if (v > 0.1 && dt) { ax.set(b.vz / v, 0, -b.vx / v); q.setFromAxisAngle(ax, (spin ? -9 : v * 2.2) * dt); ball.quaternion.premultiply(q); } }
 function tick(dt) {
   const paused = mode === 'pause'; if (!paused) t += dt; slow = Math.max(0, slow - dt); gradeT = Math.max(0, gradeT - dt); callT = Math.max(0, callT - dt); const g = paused ? 0 : dt * (slow > 0 ? 0.38 : 1);
-  if (!posing() && !paused && mode !== 'replay') { acc += g; if (mode === 'play') feed(); if (me === 1) { follow(sim, g); acc = 0; } else while (acc >= STEP) { sim.step(STEP); acc -= STEP; } events();
+  if (!posing() && !paused && mode !== 'replay') { acc += g; if (mode === 'play' && !watching) feed(); if (me === 1) { follow(sim, g); acc = 0; } else while (acc >= STEP) { sim.step(STEP); acc -= STEP; } events();
     if (net?.role === 'host' && (mode === 'play' || mode === 'over') && (sendT -= dt) <= 0) { sendT = 0.024; net.send(snapshot(sim, outEv)); outEv = []; } if (mode !== 'play' && mode !== 'over' && sim.phase === 'over') { newSim(true); } }
   if (mode === 'play') { // a finished clip of your own dunk or three plays straight away, but not too often and never online
-    const c = rec.record(sim, g); if (c && opt.replays && !net && c.team === me && /dunk|three/.test(c.kind) && !endT && sim.phase !== 'over' && rec.time - autoAt > 15) { autoAt = rec.time; startReplay([c], 'play'); }
+    const c = rec.record(sim, g); if (c && opt.replays && !net && (c.team === me || watching) && /dunk|three/.test(c.kind) && !endT && sim.phase !== 'over' && rec.time - autoAt > 15) { autoAt = rec.time; startReplay([c], 'play'); }
   }
   if (endT > 0 && mode === 'play') { endT -= dt; if (endT <= 0) finish(); }
   const b = sim.ball, shot = mode === 'replay' ? runReplay(dt) : null;
   if (shot) { rp.view = shot.v; drawPlayers(shot.v.players, shot.v.ball, shot.v, shot.d); rollBall(shot.v.ball, shot.v.shot, shot.d); ring.visible = passRing.visible = false; trail.forEach((m) => (m.visible = false)); }
   else if (posing()) {
-    showP.phase += dt * 1.7; const u = showP.phase % 1, f = 1 - Math.abs(2 * u - 1), top = byId(opt.pick).h * 0.5, c = Math.cos(showP.heading), s = Math.sin(showP.heading); showP.heading = 0.35 + Math.sin(t * 0.7) * 0.35;
+    showP.phase += dt * 1.7; const u = showP.phase % 1, f = 1 - Math.abs(2 * u - 1), top = show.d.h * 0.5, c = Math.cos(showP.heading), s = Math.sin(showP.heading); showP.heading = 0.35 + Math.sin(t * 0.7) * 0.35;
     const bb = { x: -0.42 * c + 0.36 * s, y: 0.13 + (top - 0.13) * (1 - f * f), z: 0.42 * s + 0.36 * c }; show.update(showP, { ball: bb, hasBall: true }, dt, t); ball.position.set(bb.x, bb.y, bb.z); ring.visible = passRing.visible = false; trail.forEach((m) => (m.visible = false));
   } else {
     if (!paused) drawPlayers(sim.players, b, { holder: b.holder, to: b.pass?.to, phase: sim.phase }, g);
@@ -355,5 +393,5 @@ function tick(dt) {
   }
   court.update(t, paused ? 0 : dt); camera(dt); if (mode === 'play') hud(); renderer.render(scene, cam);
 }
-newSim(true); setMode('title'); if (joinCode) { toSelect(); $('online').textContent = `Join game ${joinCode}`; $('online').classList.add('go'); } requestAnimationFrame(frame);
+newSim(true); setMode('title'); if (joinCode) { opt.foe = 'friend'; toSelect(); } requestAnimationFrame(frame);
 if (import.meta.env.DEV) window.__game = { get sim() { return sim; }, get rec() { return rec; }, get rp() { return rp; }, cam, get mode() { return mode; }, get net() { return net; }, tick, opt, setMode, info: renderer.info };

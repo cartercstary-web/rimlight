@@ -59,4 +59,31 @@ export const boosted = (d, stat) => (stat ? { ...d, r: { ...d.r, [stat]: Math.mi
 /** Locked player: kept out of ROSTER so he never appears in the normal list or in random squads. */
 export const ADMIN = { id: 'admin', name: 'Admin', tag: 'The Owner', role: 'Locked player', num: 1, h: 2.06, build: 1.08, skin: '#a06a45', hair: 'crown', hairColor: '#17110f', shoe: '#ffd24a', extra: 'sleeve', allGreen: true, neverMiss: true, noBlock: true, worth: 50, // his whole team never misses; his own shots cannot be blocked and count as 50
   r: { three: 99, mid: 99, fin: 99, spd: 99, hnd: 99, def: 99, reb: 99 }, blurb: 'The best at everything. Only plays for the person with the code.' };
-export const byId = (id) => (id === 'admin' ? ADMIN : ROSTER.find((p) => p.id === id));
+// Star players are unlocked with coins earned by playing. All made up, like everyone else here.
+export const STARS = [
+  { id: 'wren', name: 'Wren Calder', tag: 'Spark', role: 'Pocket guard', num: 2, h: 1.76, build: 0.9, skin: '#e9bd9b', hair: 'braid', hairColor: '#a8482a', shoe: '#39d0c0', extra: 'headband',
+    r: { three: 80, mid: 82, fin: 78, spd: 95, hnd: 92, def: 64, reb: 38 }, price: 300, blurb: 'Small, fearless and gone before you turn around.' },
+  { id: 'otto', name: 'Otto Brandvold', tag: 'The Wall', role: 'Paint big', num: 55, h: 2.16, build: 1.2, skin: '#f0c9aa', hair: 'fade', hairColor: '#d8b46a', shoe: '#3f6fd8', extra: 'beard',
+    r: { three: 42, mid: 62, fin: 90, spd: 60, hnd: 48, def: 90, reb: 97 }, price: 400, blurb: 'Every rebound is already his.' },
+  { id: 'luz', name: 'Luz Marisol', tag: 'Daylight', role: 'Corner shooter', num: 13, h: 1.83, build: 0.94, skin: '#b97a52', hair: 'long', hairColor: '#1b120d', shoe: '#ff7ab0',
+    r: { three: 93, mid: 86, fin: 68, spd: 82, hnd: 79, def: 68, reb: 45 }, price: 500, blurb: 'Leave the corner open and it is over.' },
+  { id: 'kofi', name: 'Kofi Adomah', tag: 'Padlock', role: 'Lockdown wing', num: 9, h: 1.98, build: 1.04, skin: '#4a2d1f', hair: 'fade', hairColor: '#0f0b09', shoe: '#f5f5f5', extra: 'knee',
+    r: { three: 76, mid: 80, fin: 84, spd: 90, hnd: 80, def: 97, reb: 74 }, price: 600, blurb: 'Takes your best player out of the game.' },
+  { id: 'nova', name: 'Nova Quill', tag: 'Afterimage', role: 'Dribble artist', num: 0, h: 1.8, build: 0.92, skin: '#d7a077', hair: 'mohawk', hairColor: '#7a3cff', shoe: '#b7ff3c', extra: 'sleeve',
+    r: { three: 84, mid: 86, fin: 80, spd: 94, hnd: 98, def: 70, reb: 40 }, price: 800, blurb: 'Defenders guard where she was.' },
+  { id: 'bram', name: 'Bram Holloway', tag: 'Skyline', role: 'High flyer', num: 23, h: 2.01, build: 1.05, skin: '#6b4029', hair: 'curls', hairColor: '#120c09', shoe: '#ff4b2b', extra: 'headband',
+    r: { three: 70, mid: 78, fin: 98, spd: 95, hnd: 84, def: 78, reb: 80 }, price: 900, blurb: 'Lives above the rim.' },
+  { id: 'tank', name: 'Tank Ferreira', tag: 'Freight Yard', role: 'Power forward', num: 44, h: 2.08, build: 1.24, skin: '#a9714b', hair: 'bald', hairColor: '#1a120d', shoe: '#ffb21a', extra: 'beard',
+    r: { three: 52, mid: 74, fin: 96, spd: 74, hnd: 66, def: 90, reb: 95 }, price: 1200, blurb: 'Moves people out of the way.' },
+  { id: 'yuki', name: 'Yuki Harada', tag: 'Metronome', role: 'Complete guard', num: 11, h: 1.88, build: 0.96, skin: '#ecc6a4', hair: 'bun', hairColor: '#15110f', shoe: '#ffffff',
+    r: { three: 89, mid: 92, fin: 85, spd: 90, hnd: 92, def: 84, reb: 60 }, price: 1400, blurb: 'No weak spots, no wasted steps.' },
+  { id: 'jett', name: 'Jett Larkspur', tag: 'Zero to Sixty', role: 'Fast-break guard', num: 5, h: 1.86, build: 0.95, skin: '#8a573a', hair: 'braid', hairColor: '#e8d27a', shoe: '#00d9ff',
+    r: { three: 82, mid: 84, fin: 93, spd: 99, hnd: 93, def: 78, reb: 52 }, price: 1800, blurb: 'The fastest player in the league.' },
+  { id: 'sable', name: 'Sable Winters', tag: 'Whiteout', role: 'Deep-range star', num: 30, h: 1.92, build: 0.98, skin: '#5a3726', hair: 'afro', hairColor: '#e9eef5', shoe: '#8fd8ff', extra: 'sleeve',
+    r: { three: 99, mid: 95, fin: 80, spd: 88, hnd: 91, def: 76, reb: 58 }, price: 2200, blurb: 'In range as soon as she crosses half court.' },
+  { id: 'goliath', name: 'Goliath Penn', tag: 'Eclipse', role: 'Giant', num: 99, h: 2.22, build: 1.26, skin: '#3d2519', hair: 'fade', hairColor: '#0d0a08', shoe: '#c03cff',
+    r: { three: 64, mid: 80, fin: 99, spd: 72, hnd: 66, def: 98, reb: 99 }, price: 2600, blurb: 'Blocks out the lights.' },
+  { id: 'ace', name: 'Ace Merriweather', tag: 'Main Event', role: 'Superstar', num: 1, h: 2, build: 1.03, skin: '#7a4a30', hair: 'curls', hairColor: '#2a1a12', shoe: '#ffcf3a', extra: 'headband',
+    r: { three: 95, mid: 96, fin: 96, spd: 95, hnd: 95, def: 93, reb: 86 }, price: 3500, blurb: 'The one everybody saves up for.' },
+];
+export const byId = (id) => (id === 'admin' ? ADMIN : ROSTER.find((p) => p.id === id) || STARS.find((p) => p.id === id));

@@ -49,7 +49,7 @@ fieldset{border:0;padding:0;display:flex;gap:4px}legend{font-size:14px;margin-bo
 #teams button{padding:0;height:clamp(28px,5vh,42px);font:800 17px/1 var(--dis);box-shadow:inset 0 0 0 1px #ffffff2e}#teams button:hover{filter:brightness(1.15)}
 #teams button[aria-checked=true]{box-shadow:0 0 0 2px var(--ink),0 0 0 5px var(--gold);z-index:1}#anyteam{width:100%;padding:11px;background:#2a3047}#anyteam:hover{background:#3a4260}
 @media(max-width:820px){#teambox{width:auto;left:clamp(20px,5vw,72px);top:33%}#teams{grid-template-columns:repeat(10,1fr);gap:4px}#teams button{font-size:12px;height:28px}#tname{font-size:24px}#tperk{margin:2px 0 6px}}
-#online{margin-left:auto;height:54px;background:var(--cream);color:var(--ink)}#online:hover{background:#fff}#online.go{background:var(--cream)}#opts #start{margin-left:0}#opts #online.go{margin-left:auto}
+
 #lobby{z-index:5;background:#141826ee;pointer-events:auto}#lobby h3{font:900 30px/1 var(--dis);margin-bottom:8px}#lobby .panel>p{margin-top:12px}
 #lpick{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:28px}#lpick .go{margin-top:16px}#lform .row{margin-top:10px;flex-wrap:nowrap}#lform .go{margin:0}
 #lcode{width:150px;font:900 30px/1 var(--dis);letter-spacing:.12em;text-transform:uppercase;padding:11px 12px;border:0;border-radius:6px;background:var(--cream);color:var(--ink);user-select:text;-webkit-user-select:text}#lcode:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
@@ -58,7 +58,7 @@ fieldset{border:0;padding:0;display:flex;gap:4px}legend{font-size:14px;margin-bo
 #roster.nine{grid-template-columns:repeat(9,1fr)}#title .row{margin:0}#title .row button:not(.go){height:54px}#cform,#cform *{pointer-events:auto}#cform .row{margin-top:8px}
 #cin{width:260px;font:800 24px/1 var(--dis);letter-spacing:.08em;text-transform:uppercase;padding:14px 12px;border:0;border-radius:6px;background:var(--cream);color:var(--ink);user-select:text;-webkit-user-select:text}#cmsg{min-height:1.5em;margin-top:8px}
 @media(max-width:820px){#roster.nine{grid-template-columns:repeat(5,1fr)}}
-#cbox{z-index:6;background:#141826ee;pointer-events:auto}#locktile b{display:grid;place-items:center;height:clamp(48px,9.5vh,96px);margin-bottom:8px;font:900 48px/1 var(--dis);color:var(--gold)}
+#cbox{z-index:6;background:#141826ee;pointer-events:auto}#locktile b,#more b{display:grid;place-items:center;height:clamp(48px,9.5vh,96px);margin-bottom:8px;font:900 48px/1 var(--dis);color:var(--gold)}
 #me{left:16px;bottom:16px;padding:12px 16px;background:#141826e6;border-radius:8px;text-shadow:none}#me .bar{background:#ffffff26}
 /* Pick screen: every block has its own space, so nothing covers anything else */
 #select{display:grid;grid-template:"card stage teams" auto "bottom bottom bottom" auto/minmax(280px,1.15fr) minmax(190px,1fr) minmax(290px,1.05fr);grid-template-rows:1fr auto;background:none;overflow-y:auto;pointer-events:auto}#select[hidden]{display:none}
@@ -70,9 +70,9 @@ fieldset{border:0;padding:0;display:flex;gap:4px}legend{font-size:14px;margin-bo
 #select{grid-template:"card stage" auto "teams teams" auto "bottom bottom" 1fr/minmax(0,1.5fr) minmax(0,1fr)}
 #card{padding:14px 10px 10px 16px}#card h2{font-size:clamp(26px,7vw,42px);margin:2px 0 6px}#card .role{font-size:15px}.rt{grid-template-columns:76px 1fr 24px;gap:8px;font-size:14px;line-height:1.25;margin:2px 0}.rt i{height:7px}
 #teambox{padding:10px 16px;display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center}#tname{font-size:24px}#tperk{margin:0;font-size:14px;grid-row:2}#anyteam{grid-column:2;grid-row:1/3;width:auto;padding:10px 14px;font-size:14px}#teams{grid-column:1/-1;grid-row:3;margin:8px 0 0}
-#bottom{padding:8px 16px 14px;gap:10px;align-content:start}#roster,#roster.nine{gap:5px}#roster button{font-size:13px;padding-bottom:6px}#roster canvas,#locktile b{height:40px;margin-bottom:4px}#locktile b{font-size:32px}
-#opts{gap:10px 14px}fieldset button{padding:9px 10px;font-size:14px}legend{margin-bottom:3px}#online,#opts #start{height:46px;padding:0 16px;margin-left:0;flex:1}#opts .go{font-size:21px}}
-@media(max-width:820px){#roster canvas,#locktile b{height:clamp(40px,calc(40px + (100vh - 690px)*.24),92px);object-fit:contain}#teams button{height:clamp(28px,calc(28px + (100vh - 690px)*.07),44px)}}
+#bottom{padding:8px 16px 14px;gap:10px;align-content:start}#roster,#roster.nine{gap:5px}#roster button{font-size:13px;padding-bottom:6px}#roster canvas,#locktile b,#more b{height:40px;margin-bottom:4px}#locktile b,#more b{font-size:32px}
+#opts{gap:10px 14px}fieldset button{padding:9px 10px;font-size:14px}legend{margin-bottom:3px}#opts #start{height:46px;padding:0 16px;margin-left:0;flex:1}#opts .go{font-size:21px}}
+@media(max-width:820px){#roster canvas,#locktile b,#more b{height:clamp(40px,calc(40px + (100vh - 690px)*.24),92px);object-fit:contain}#teams button{height:clamp(28px,calc(28px + (100vh - 690px)*.07),44px)}}
 /* Bars and blocks around the game instead of on top of it */
 #gl,#world{right:0}#title{top:auto;padding:clamp(12px,2.4vh,26px) 6vw clamp(16px,3.4vh,34px);gap:clamp(20px,5vh,46px);background:var(--ink)}#title h1{line-height:.8}
 .under{display:flex;flex-wrap:wrap;gap:14px 40px;align-items:center;justify-content:space-between;width:100%}#title p{max-width:46ch;font-size:18px}
@@ -98,7 +98,13 @@ fieldset{border:0;padding:0;display:flex;gap:4px}legend{font-size:14px;margin-bo
 #slist{grid-area:list;overflow-y:auto;padding:6px clamp(16px,4vw,60px) 10px 20px}#sgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:4px}#sgrid button{padding:8px 4px 10px;display:grid;justify-items:center;gap:2px;min-width:0;font-size:15px}#sgrid canvas{width:100%;height:clamp(56px,19vh,190px);object-fit:contain}#sgrid small{font-size:14px;color:var(--gold)}#sgrid button[aria-checked=true]{background:var(--gold);color:var(--ink)}#sgrid button[aria-checked=true] small{color:var(--ink)}
 #sbar{grid-area:bar;display:flex;gap:16px 28px;align-items:center;justify-content:space-between;padding-top:12px;padding-bottom:clamp(12px,3vh,28px)}#sbar h3{font:900 28px/1 var(--dis)}#sbar p{margin-top:4px;font-size:16px}#sbar .row{margin:0;flex:none}#sbuy:disabled{opacity:1;background:#2b3350;color:var(--cream);cursor:default}
 @media(max-width:820px){#shopgo{margin:0 10px 6px 16px;padding:8px 12px;font-size:14px}#shop{grid-template:"head" auto "stage" minmax(150px,1fr) "list" auto "bar" auto/minmax(0,1fr)}#slist{padding:8px 14px}#sgrid canvas{height:clamp(40px,8vh,80px)}#sgrid button{font-size:13px;padding:5px 2px 7px}#sgrid small{font-size:13px}#sbar{flex-wrap:wrap}}
-@media(max-width:820px) and (max-height:720px){#card{padding-top:10px;padding-bottom:6px}#card h2{margin:0 0 3px}#roster canvas,#locktile b{height:33px}#teambox{padding:7px 16px 6px}#bottom{gap:7px;padding-bottom:10px}#shopgo{padding:7px 12px}}
-#online,#start{white-space:nowrap}@media(max-width:820px){#online,#opts #start{flex:1 0 auto}}
+@media(max-width:820px) and (max-height:720px){#card{padding-top:10px;padding-bottom:6px}#card h2{margin:0 0 3px}#roster canvas,#locktile b,#more b{height:33px}#teambox{padding:7px 16px 6px}#bottom{gap:7px;padding-bottom:10px}#shopgo{padding:7px 12px}}
+#start{white-space:nowrap}@media(max-width:820px){#opts #start{flex:1 0 auto}}
 /* Replays */
 #rtop,#rbot{position:absolute;left:0;right:0;background:var(--ink);display:flex;align-items:center}#rtop{top:0;height:66px;justify-content:center}#rtop h2{font:900 32px/1 var(--dis);color:var(--gold)}#rbot{bottom:0;height:78px;padding:0 24px;gap:20px;justify-content:space-between;pointer-events:auto}#rbot b{display:block;font:900 26px/1 var(--dis)}#rbot small{display:block;margin-top:5px;font-size:16px}.rbtn{display:flex;gap:8px;flex:none}@media(max-width:640px){#rbot{padding:0 14px}#rbot b{font-size:22px}#rbot small{font-size:14px}}
+#lnote{font-size:15px;max-width:56ch;opacity:.85}
+#sgrid.people{grid-template-columns:repeat(6,1fr)}#roster,#roster.nine{grid-template-columns:repeat(10,1fr)}#more b{display:grid;place-items:center;font:900 34px/1 var(--dis);color:var(--gold)}#more[aria-checked=true] b{display:none}#more:not([aria-checked=true]) canvas{display:none}@media(max-width:820px){#roster,#roster.nine{grid-template-columns:repeat(5,1fr)}}
+#more{order:9}
+@media(min-width:821px) and (max-width:1100px){#bottom{gap:8px}#opts{gap:14px;flex-wrap:nowrap}#opts fieldset button{padding:11px 8px;font-size:15px}#opts #start{padding-left:16px;padding-right:16px}}
+#sgrid{grid-template-columns:repeat(6,1fr)}@media(max-width:820px){#sgrid{grid-template-columns:repeat(5,1fr)}}
+#ltitle{margin-bottom:14px;line-height:.95;padding-bottom:.08em}

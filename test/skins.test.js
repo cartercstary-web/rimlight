@@ -9,3 +9,9 @@ assert.deepEqual(reward({ points: 20, won: true, difficulty: 'legend' }), { fini
 assert.equal(reward({ points: 0, won: false, difficulty: 'legend' }).total, 25); assert.equal(reward({ points: 10, won: true, online: true, difficulty: 'legend' }).total, 120);
 assert.equal(new Set(SKINS.map((s) => s.id)).size, SKINS.length); assert.equal(skinById('zzz').id, 'classic');
 console.log(`skins: ${SKINS.length} skins, wallet and prices ok`);
+import { sign } from '../src/skins.js';
+import { STARS, ROSTER, byId, ADMIN } from '../src/roster.js';
+const v = wallet({ coins: 700, stars: ['admin', 'ace?', 3] }); assert.deepEqual(v.stars, [], 'only real stars, and never Admin'); assert.equal(sign(v, 'admin'), false); assert.equal(sign(v, 'ace'), false); assert.equal(sign(v, 'luz'), true); assert.equal(v.coins, 200); assert.equal(sign(v, 'luz'), false); assert.deepEqual(wallet(JSON.parse(JSON.stringify(v))), v);
+const all = [...ROSTER, ...STARS, ADMIN]; assert.equal(new Set(all.map((p) => p.id)).size, all.length); assert.equal(new Set(all.map((p) => p.name)).size, all.length);
+for (const p of STARS) { assert.equal(byId(p.id), p); assert(p.price > 0 && p.price % 100 === 0); for (const k of Object.keys(ROSTER[0].r)) assert(p.r[k] >= 30 && p.r[k] <= 99, p.id + k); assert(!p.neverMiss && !p.worth); }
+console.log(`stars: ${STARS.length} players ok`);
