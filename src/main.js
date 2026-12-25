@@ -19,9 +19,9 @@ import { initAudio, sfx, setMuted, isMuted, suspend } from './audio.js';
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const KEYS = [['W A S D', 'Move'], ['E', 'Shoot. Hold, then let go in the green. Near the basket: layup or dunk. On defense: jump to block'], ['R', 'Pass toward the way you are moving. On defense: steal'], ['Space', 'Crossover. On defense: switch player'], ['Shift', 'Sprint'], ['Mouse', 'Right-click also shoots, left-click also passes'], ['Esc or P', 'Pause'], ['F', 'Full screen on or off'], ['M', 'Sound on or off']];
 const TOUCH_KEYS = [['Stick', 'Move. Push past the ring to sprint'], ['Shoot', 'Hold, then let go in the green. Near the basket: layup or dunk'], ['Pass', 'Passes the way you are moving'], ['Crossover', 'Shake off your defender'], ['Block', 'On defense: jump to block'], ['Steal', 'On defense: go for the ball'], ['Switch', 'On defense: change player']];
-// Phones and tablets get a thumb stick and buttons. Whichever you used last, touch or keyboard, decides.
-let touch = null; function setTouch(on) { if (on === touch) return; touch = on; document.body.classList.toggle('touch', on); document.querySelector('.keys').innerHTML = (on ? TOUCH_KEYS : KEYS).map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join(''); }
-const coarse = matchMedia('(pointer: coarse)'); setTouch(coarse.matches); coarse.addEventListener('change', () => { setTouch(coarse.matches); size(); });
+// Phones and tablets get a thumb stick and buttons. Computers never do, touchscreen laptops included. iPads call themselves Macs, but no Mac has a touchscreen.
+const touch = /Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+document.body.classList.toggle('touch', touch); document.querySelector('.keys').innerHTML = (touch ? TOUCH_KEYS : KEYS).map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join('');
 
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('rimlight') || '{}'); } catch { /* storage blocked */ }
 const opt = { difficulty: ['rookie', 'pro', 'legend'].includes(saved.difficulty) ? saved.difficulty : 'rookie', quarter: [60, 120, 180].includes(saved.quarter) ? saved.quarter : 60, pick: ROSTER.some((p) => p.id === saved.pick) ? saved.pick : 'rook', star: STARS.some((p) => p.id === saved.pick) ? saved.pick : null, team: teamById(saved.team) ? saved.team : 'tide', map: Object.hasOwn(MAPS, saved.map) ? saved.map : 'rooftop', replays: saved.replays !== false, foe: 'bot', met: saved.met === true };
@@ -277,7 +277,6 @@ const down = new Set(); let shootHeld = false; const edge = { shoot: false, pass
 const stick = { x: 0, z: 0, run: false, id: null };
 function clearInput() { dropStick(); down.clear(); shootHeld = false; for (const k in edge) edge[k] = false; }
 addEventListener('keydown', (e) => {
-  if (touch && mode === 'play' && /^(Key[WASDER]|Space|Arrow|Shift)/.test(e.code)) { setTouch(false); size(); }
   if (e.metaKey || (e.ctrlKey && (mode !== 'play' || e.code === 'KeyR'))) return;
   if (e.code === 'KeyM' && !e.repeat && e.target.tagName !== 'INPUT') mute(); if (e.target.tagName === 'INPUT' && e.code !== 'Escape') return;
   if (mode === 'replay') { const go = /^(Escape|Space|Enter|KeyP)$/.test(e.code); if (go || /^(Key[WASDER]|Arrow|Shift)/.test(e.code)) e.preventDefault(); if (e.repeat) return; if (go) /^(Escape|KeyP)$/.test(e.code) ? endReplay() : nextClip(); else if (e.code === 'KeyF' && !e.ctrlKey) toggleFull(); else down.add(e.code); return; }
@@ -289,7 +288,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { down.delete(e.code); if (e.code === 'KeyE') shootHeld = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
-let finger = false; addEventListener('pointerdown', (e) => { finger = e.pointerType === 'touch'; if (finger && !touch) { setTouch(true); size(); } }, true);
+let finger = false; addEventListener('pointerdown', (e) => { finger = e.pointerType === 'touch'; }, true);
 addEventListener('mousedown', (e) => { if (mode !== 'play' || finger || e.target.closest?.('#stick,#btns,#tpause')) return; e.preventDefault(); if (e.button === 2 || (e.button === 0 && e.ctrlKey)) { edge.shoot = true; shootHeld = true; } else if (e.button === 0) edge.pass = true; });
 addEventListener('mouseup', (e) => { if (e.button === 2 || e.button === 0) shootHeld = false; });
 addEventListener('blur', () => { if (net || watching) clearInput(); else pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
