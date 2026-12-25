@@ -1,2 +1,31 @@
-# rimlight
-Original three-on-three rooftop basketball game for the browser
+# Rimlight
+
+Three-on-three rooftop basketball in the browser. Six teams, eight players, full court, four quarters. All names, teams, art and sound are original to this project.
+
+## Controls
+
+| Input | With the ball | On defense |
+| --- | --- | --- |
+| W A S D | Move | Move |
+| Shift | Sprint | Sprint |
+| Right-click | Shoot: hold, release in the green. Near the rim: layup or dunk | Jump to block or rebound |
+| Left-click | Pass toward the way you are moving | Steal |
+| Space | Crossover | Switch player |
+| E | | Switch player |
+| Esc or P / M | Pause / sound | Pause / sound |
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+`npm test` plays full games without graphics to check the rules and scoring balance. `npm run build` writes the site to `dist`.
+
+## Code
+
+- `src/sim.js`: rules, ball physics and AI, with no rendering
+- `src/court.js`, `src/figure.js`: the Three.js court and players
+- `src/roster.js`: players and teams
+- `src/main.js`: menus, input, camera and HUD

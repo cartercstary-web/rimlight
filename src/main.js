@@ -1,0 +1,186 @@
+import '@fontsource/big-shoulders-display/latin-800.css'; import '@fontsource/big-shoulders-display/latin-900.css';
+import '@fontsource/barlow/latin-500.css'; import '@fontsource/barlow/latin-600.css'; import '@fontsource/barlow/latin-700.css';
+import './style.css';
+import * as THREE from 'three';
+import { ROSTER, TEAMS, byId, teamById, boosted } from './roster.js';
+import { Sim, METER, IDEAL, HOOP_X } from './sim.js';
+import { buildCourt } from './court.js';
+import { Figure, makeBall } from './figure.js';
+import { initAudio, sfx, setMuted, isMuted, suspend } from './audio.js';
+
+const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const KEYS = [['W A S D', 'Move'], ['Right-click', 'Shoot. Hold, then let go in the green. Near the basket: layup or dunk. On defense: jump to block'], ['Left-click', 'Pass toward the way you are moving. On defense: steal'], ['Space', 'Crossover. On defense: switch player'], ['Shift', 'Sprint'], ['E', 'Switch player on defense'], ['Esc or P', 'Pause'], ['M', 'Sound on or off']];
+document.querySelector('.keys').innerHTML = KEYS.map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join('');
+
+let saved = {}; try { saved = JSON.parse(localStorage.getItem('rimlight') || '{}'); } catch { /* storage blocked */ }
+const opt = { difficulty: ['rookie', 'pro', 'legend'].includes(saved.difficulty) ? saved.difficulty : 'rookie', quarter: [60, 120, 180].includes(saved.quarter) ? saved.quarter : 60, pick: byId(saved.pick) ? saved.pick : 'rook', team: teamById(saved.team) ? saved.team : 'tide' };
+let sides = [TEAMS[0], TEAMS[1]];
+const save = () => { try { localStorage.setItem('rimlight', JSON.stringify(opt)); } catch { /* storage blocked */ } };
+
+await Promise.all(['800', '900'].map((w) => document.fonts.load(`${w} 40px "Big Shoulders Display"`))).catch(() => {});
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' }); }
+catch (e) { $('title').querySelector('p').textContent = 'This game needs WebGL. Turn on hardware acceleration in your browser settings, then reload.'; $('play').hidden = true; throw e; }
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(36, 1, 0.1, 400);
+const court = buildCourt(scene), ball = makeBall(); scene.add(ball);
+const ringM = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.95, depthWrite: false }), ring = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.6, 40), ringM); ring.rotation.x = -Math.PI / 2; scene.add(ring);
+const passRing = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.41, 32), new THREE.MeshBasicMaterial({ color: '#fff8e6', transparent: true, opacity: 0.8, depthWrite: false })); passRing.rotation.x = -Math.PI / 2; scene.add(passRing);
+const trail = Array.from({ length: 16 }, (_, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.115 * (1 - i / 18), 10, 8), new THREE.MeshBasicMaterial({ color: '#ffb52e', transparent: true, opacity: 0.4 * (1 - i / 16), depthWrite: false })); m.visible = false; scene.add(m); return m; });
+let trailPts = [];
+
+let maxDpr = Math.min(devicePixelRatio, 2);
+function size() { renderer.setPixelRatio(maxDpr); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
+addEventListener('resize', size); size();
+
+let mode = 'title', sim, figs = [], show, showId, slow = 0, shake = 0, freezeT = 0, gradeT = 0, gradePos = new THREE.Vector3();
+const showP = { x: 0, y: 0, z: 0, vx: 0, vz: 0, heading: 0.35, state: 'move', t: 0, side: -1, sideV: -1, phase: 0, passT: 0 };
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function newSim(demo) {
+  figs.forEach((f) => f.dispose());
+  const rest = shuffle(ROSTER.map((p) => p.id).filter((id) => demo || id !== opt.pick)), home = demo ? rest.splice(0, 3) : [opt.pick, ...rest.splice(0, 2)];
+  const mine = demo ? shuffle([...TEAMS])[0] : teamById(opt.team); sides = [mine, shuffle(TEAMS.filter((x) => x !== mine))[0]];
+  sim = new Sim({ home, away: rest.slice(0, 3), boosts: sides.map((x) => x.stat), difficulty: opt.difficulty, quarter: demo ? 180 : opt.quarter, demo });
+  figs = sim.players.map((p) => { const f = new Figure(p.d, sides[p.team]); scene.add(f.root); return f; }); trailPts = []; slow = 0; acc = 0;
+  sides.forEach((x, i) => { const e = document.querySelector(`.t${i}`); e.style.background = x.main; e.style.color = x.text; e.querySelector('span').textContent = x.short; });
+}
+function setMode(m) {
+  mode = m; for (const id of ['title', 'select', 'hud', 'pause', 'over']) $(id).hidden = !(id === m || (id === 'hud' && (m === 'play' || m === 'pause')) );
+  if (m === 'play') { $('hud').hidden = false; document.activeElement?.blur(); }
+  const sel = m === 'select'; figs.forEach((f) => (f.root.visible = !sel)); if (show) show.root.visible = sel;
+  $('world').hidden = m !== 'play'; clearInput(); suspend(m === 'pause');
+  if (m === 'pause') $('resume').focus(); if (m === 'over') $('again').focus();
+}
+
+// ---------- player select ----------
+function renderCard() {
+  const tm = teamById(opt.team), d = boosted(byId(opt.pick), tm.stat), r = d.r;
+  $('card').innerHTML = `<div class="role">${d.role}, "${d.tag}"</div><h2>${d.name}</h2><p>${d.blurb}</p>` + [['Three', r.three], ['Mid-range', r.mid], ['Finishing', r.fin], ['Speed', r.spd], ['Handles', r.hnd], ['Defense', r.def], ['Rebounds', r.reb]].map(([n, v]) => `<div class="rt"><span>${n}</span><i style="--v:${v}%;--c:${v >= 85 ? '#3ddc84' : v >= 60 ? 'var(--gold)' : '#e2694d'}"></i><b>${v}</b></div>`).join('');
+  document.querySelectorAll('#roster button').forEach((b) => { const on = b.dataset.id === opt.pick; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+  document.querySelectorAll('fieldset').forEach((f) => f.querySelectorAll('button').forEach((b) => { const on = String(opt[f.dataset.k]) === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }));
+  document.querySelectorAll('#teams button').forEach((b) => { const on = b.dataset.id === opt.team; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+  if (showId !== opt.pick + opt.team) { show?.dispose(); show = new Figure(d, tm); scene.add(show.root); show.cheer = 0.9; showId = opt.pick + opt.team; }
+  show.root.visible = mode === 'select';
+}
+function portraits() { // real renders of each figure, drawn once
+  const W = 220, H = 150, rt = new THREE.WebGLRenderer({ antialias: true, alpha: true }); rt.setSize(W, H); rt.toneMapping = THREE.ACESFilmicToneMapping;
+  const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(20, W / H, 0.1, 20); s.add(new THREE.HemisphereLight('#ffe2c8', '#4a5270', 2)); const l = new THREE.DirectionalLight('#fff', 2.6); l.position.set(2, 3, 4); s.add(l);
+  for (const d of ROSTER) {
+    const f = new Figure(d, TEAMS[0]); s.add(f.root); const p = { ...showP, heading: 0.3 }; for (let i = 0; i < 20; i++) f.update(p, { ball: { x: 0, y: 1, z: 1 } }, 0.05, 0);
+    const y = 1.72 * f.s; c.position.set(0, y + 0.05, 2.5); c.lookAt(0, y, 0); rt.render(s, c);
+    const b = document.createElement('button'), cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.getContext('2d').drawImage(rt.domElement, 0, 0);
+    b.dataset.id = d.id; b.setAttribute('role', 'radio'); b.append(cv, d.name.split(' ')[0]); b.setAttribute('aria-label', `${d.name}, ${d.role}`); b.onclick = () => { opt.pick = d.id; sfx.ui(); save(); renderCard(); }; $('roster').append(b); f.dispose();
+  }
+  rt.dispose(); rt.forceContextLoss();
+}
+portraits();
+for (const x of TEAMS) { const b = document.createElement('button'); b.dataset.id = x.id; b.setAttribute('role', 'radio'); b.innerHTML = `<i style="background:${x.main};border-color:${x.trim}"></i><span>${x.name}<small>${x.perk}</small></span>`; b.onclick = () => { opt.team = x.id; sfx.ui(); save(); renderCard(); }; $('teams').append(b); }
+for (const id of ['roster', 'teams']) $(id).addEventListener('keydown', (e) => { const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!k) return; e.preventDefault(); const c = [...$(id).children], b = c[(c.findIndex((x) => x.getAttribute('aria-checked') === 'true') + k + c.length) % c.length]; b.click(); b.focus(); });
+document.querySelectorAll('fieldset button').forEach((b) => (b.onclick = () => { const k = b.parentElement.dataset.k; opt[k] = k === 'quarter' ? +b.dataset.v : b.dataset.v; sfx.ui(); save(); renderCard(); }));
+const toSelect = () => { newSim(true); setMode('select'); renderCard(); };
+const startGame = () => { initAudio(); newSim(false); setMode('play'); lastScore = ''; camX = 0; };
+$('play').onclick = () => { initAudio(); sfx.ui(); toSelect(); };
+$('start').onclick = startGame; $('again').onclick = startGame; $('change').onclick = $('quit').onclick = toSelect; $('resume').onclick = () => setMode('play');
+const mute = () => { setMuted(!isMuted()); $('mute').textContent = `Sound: ${isMuted() ? 'off' : 'on'}`; }; $('mute').onclick = mute;
+
+// ---------- input ----------
+const down = new Set(); let shootHeld = false; const edge = { shoot: false, pass: false, cross: false, swap: false };
+function clearInput() { down.clear(); shootHeld = false; for (const k in edge) edge[k] = false; }
+addEventListener('keydown', (e) => {
+  if (e.metaKey || (e.ctrlKey && mode !== 'play')) return;
+  if (e.code === 'KeyM' && !e.repeat) mute();
+  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (mode === 'play') setMode('pause'); else if (mode === 'pause') setMode('play'); return; }
+  if (mode !== 'play') return;
+  if (/^(Key[WASDE]|Space|Arrow|Shift)/.test(e.code)) e.preventDefault();
+  if (e.repeat) return; down.add(e.code); if (e.code === 'Space') edge.cross = true; if (e.code === 'KeyE') edge.swap = true;
+});
+addEventListener('keyup', (e) => down.delete(e.code));
+addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('mousedown', (e) => { if (mode !== 'play') return; e.preventDefault(); if (e.button === 2 || (e.button === 0 && e.ctrlKey)) { edge.shoot = true; shootHeld = true; } else if (e.button === 0) edge.pass = true; });
+addEventListener('mouseup', (e) => { if (e.button === 2 || e.button === 0) shootHeld = false; });
+addEventListener('blur', () => { if (mode === 'play') setMode('pause'); }); document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') setMode('pause'); });
+function feed() {
+  const i = sim.input, k = (...c) => c.some((x) => down.has(x)); i.mx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'); i.mz = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'); i.sprint = k('ShiftLeft', 'ShiftRight'); i.shootHeld = shootHeld;
+  for (const e in edge) if (edge[e]) { i[e] = true; edge[e] = false; }
+}
+
+// ---------- events ----------
+function call(txt, color = '#fbf3df') { const c = $('call'); c.textContent = txt; c.style.color = color; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); }
+const GR = { perfect: ['Perfect', '#3ddc84'], good: ['Good', '#f2b63c'], ok: ['Quick shot', '#fbf3df'], early: ['Early', '#ff8a6b'], late: ['Late', '#ff8a6b'] };
+function events() {
+  const live = mode === 'play';
+  for (const e of sim.events.splice(0)) {
+    if (e.type === 'score') { const h = court.hoops[e.team === 0 ? 1 : 0]; h.swish = 1; court.hype = e.team === 0 || !live ? 1 : 0.45; figs[sim.players.indexOf(e.p)].cheer = 1.5; if (e.kind === 'dunk') { h.bend = 1; shake = live ? 0.32 : 0; slow = live ? 0.42 : 0; } }
+    if (!live) continue;
+    switch (e.type) {
+      case 'bounce': sfx.bounce(e.v); break; case 'rim': sfx.rim(e.v); break; case 'board': sfx.board(); break;
+      case 'cross': sfx.squeak(); break; case 'steal': sfx.slap(); call(e.p.team === 0 ? 'Steal!' : 'Stolen', e.p.team === 0 ? '#3ddc84' : '#ff8a6b'); break;
+      case 'block': sfx.slap(); shake = 0.16; sfx.cheer(0.6); call('Blocked!', e.p.team === 0 ? '#3ddc84' : '#ff8a6b'); break;
+      case 'ankles': call(e.p.team === 0 ? 'Left them standing' : 'Shook loose'); sfx.cheer(0.6); break;
+      case 'whistle': sfx.whistle(); if (e.why) call(e.why); break; case 'buzzer': sfx.buzzer(); if (sim.phase !== 'over') call(e.q > 4 ? 'Still tied' : e.q === 4 ? 'Overtime' : e.q === 2 ? 'Halftime' : `End of Q${e.q}`); break;
+      case 'tick': sfx.tick(); break;
+      case 'shot': if (e.user && GR[e.grade]) { const [t, c] = GR[e.grade], g = $('grade'); g.textContent = e.contest > 0.45 ? `${t}, contested` : t; g.style.color = c; gradeT = 1.1; gradePos.set(e.p.x, e.p.y + e.p.d.h + 0.75, e.p.z); if (e.grade === 'perfect') sfx.perfect(); } break;
+      case 'score': { const us = e.team === 0; e.kind === 'dunk' ? sfx.dunk() : sfx.swish(); sfx.cheer(us ? (e.kind === 'dunk' || e.pts === 3 ? 1 : 0.6) : 0.2); const c = us ? '#f2b63c' : '#fbf3df'; if (us && e.p.streak === 3) call(`${e.p.d.name.split(' ')[0]} is lit`, '#ffb52e'); else if (e.kind === 'dunk') call(us ? 'Slam!' : `${e.p.d.name.split(' ')[0]} dunks it`, c); else if (e.pts === 3) call(us ? 'From deep!' : `${e.p.d.name.split(' ')[0]} for three`, c); else call('+2', c); break; }
+      case 'over': endT = 1.8; break;
+    }
+  }
+}
+let endT = 0, lastScore = '';
+function finish() {
+  const [a, b] = sim.score; setMode('over'); $('res').textContent = a > b ? 'You win' : 'You lose'; $('ressub').textContent = `${sides[0].name} ${a}, ${sides[1].name} ${b}${sim.q > 4 ? ' in overtime' : ''}`;
+  const mine = opt.pick;
+  $('box').innerHTML = '<thead><tr><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG</th><th>3P</th></tr></thead><tbody>' + sim.players.map((p, i) => { const s = p.stats; return `<tr class="${i === 3 ? 'sep' : ''} ${p.team === 0 && p.d.id === mine ? 'u' : ''}"><td>${p.d.name}</td><td>${s.pts}</td><td>${s.reb}</td><td>${s.ast}</td><td>${s.stl}</td><td>${s.blk}</td><td>${s.fgm}/${s.fga}</td><td>${s.tpm}/${s.tpa}</td></tr>`; }).join('') + '</tbody>';
+}
+
+// ---------- HUD ----------
+const v3 = new THREE.Vector3();
+function place(el, x, y, z, ox = 0, oy = 0) { v3.set(x, y, z).project(cam); el.style.transform = `translate(${((v3.x + 1) / 2 * innerWidth + ox).toFixed(1)}px,${((1 - v3.y) / 2 * innerHeight + oy).toFixed(1)}px) translate(-50%,-100%)`; }
+const txt = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };
+function hud() {
+  const u = sim.user, c = sim.clock, b = sim.ball; txt('s0', String(sim.score[0])); txt('s1', String(sim.score[1]));
+  txt('clk', c < 10 ? c.toFixed(1) : `${Math.floor(Math.ceil(c) / 60)}:${String(Math.ceil(c) % 60).padStart(2, '0')}`); txt('qtr', sim.q > 4 ? 'OT' : `Q${sim.q}`);
+  const s = Math.max(0, Math.ceil(sim.shotClock)); txt('sc', String(s)); $('sc').classList.toggle('low', s <= 5);
+  document.querySelector('.t0').classList.toggle('poss', sim.poss === 0); document.querySelector('.t1').classList.toggle('poss', sim.poss === 1);
+  txt('count', sim.phase === 'tip' && sim.q === 1 ? String(Math.max(1, Math.ceil(sim.phaseT))) : '');
+  txt('mename', u.d.name); $('stam').style.transform = `scaleX(${u.stamina})`;
+  txt('hint', b.holder === u ? (sim.hoopDist(u) < 3.5 ? 'Right-click to finish at the rim' : 'Hold right-click, release in the green. Left-click passes') : sim.poss === 0 ? 'Get the ball' : 'Right-click blocks, left-click steals, E switches player');
+  place($('tagme'), u.x, u.y + u.d.h + 0.3, u.z); txt('tagme', u.d.name.split(' ')[0]);
+  const m = $('meter'), on = u.state === 'shoot' && !u.released; m.style.visibility = on ? 'visible' : 'hidden';
+  if (on) { const w = sim.window(u); place(m, u.x, u.y + 0.7, u.z, 52, 0); m.children[1].style.transform = `scaleY(${clamp(u.t / METER, 0, 1)})`; m.children[0].style.bottom = `${(IDEAL - w) / METER * 100}%`; m.children[0].style.height = `${2 * w / METER * 100}%`; }
+  $('grade').style.visibility = gradeT > 0 ? 'visible' : 'hidden'; if (gradeT > 0) place($('grade'), gradePos.x, gradePos.y + (1.1 - gradeT) * 0.4, gradePos.z);
+}
+
+// ---------- frame ----------
+let camX = 0, camZ = 0, acc = 0, last = performance.now(), t = 0, slowFrames = 0; const STEP = 1 / 120, camP = new THREE.Vector3(0, 8, 16), look = new THREE.Vector3(0, 1, 0), wantP = new THREE.Vector3(), wantL = new THREE.Vector3(), ax = new THREE.Vector3(), q = new THREE.Quaternion();
+let prevMode = '';
+function camera(dt) {
+  const b = sim.ball, narrow = clamp(1.65 / cam.aspect, 1, 2.1);
+  if (mode === 'title') { const a = t * 0.05; wantP.set(Math.sin(a) * 9, 3.1, 14); wantL.set(b.x * 0.4, 2.6, -1); }
+  else if (mode === 'select') { const off = cam.aspect > 1 ? -0.25 : -0.3; wantP.set(off, 1.5, 6.1); wantL.set(off, 0.88, 0); }
+  else { const tx = clamp(b.x + sim.dir(sim.poss) * 1.6, -8.4, 8.4); camX += (tx - camX) * Math.min(1, dt * 2.6); camZ += (clamp(b.z, -5, 5) * 0.16 - camZ) * Math.min(1, dt * 2); wantP.set(camX * 0.86, 8.4 * narrow, camZ + 16.9 * narrow); wantL.set(camX, 1.15, camZ - 0.7); }
+  const k = prevMode !== mode && (mode === 'select' || prevMode === 'select' || prevMode === '') ? 1 : Math.min(1, dt * 7); prevMode = mode;
+  camP.lerp(wantP, k); look.lerp(wantL, k); cam.position.copy(camP); if (shake > 0) { shake -= dt; const s = Math.max(0, shake) * 0.35; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; } cam.lookAt(look);
+}
+function frame(now) {
+  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0.0001, 0.05); tick(dt);
+  if (raw > 0.026 && raw < 0.2) { if (++slowFrames > 90 && maxDpr > 1) { maxDpr = Math.max(1, maxDpr - 0.5); slowFrames = 0; size(); } } else slowFrames = Math.max(0, slowFrames - 1);
+}
+function tick(dt) {
+  const paused = mode === 'pause'; if (!paused) t += dt; slow = Math.max(0, slow - dt); gradeT = Math.max(0, gradeT - dt); const g = paused ? 0 : dt * (slow > 0 ? 0.38 : 1);
+  if (mode !== 'select' && !paused) { acc += g; if (mode === 'play') feed(); while (acc >= STEP) { sim.step(STEP); acc -= STEP; } events(); if (mode !== 'play' && mode !== 'over' && sim.phase === 'over') { newSim(true); } }
+  if (endT > 0 && mode === 'play') { endT -= dt; if (endT <= 0) finish(); }
+  const b = sim.ball;
+  if (mode === 'select') {
+    showP.phase += dt * 1.7; const u = showP.phase % 1, f = 1 - Math.abs(2 * u - 1), top = byId(opt.pick).h * 0.5, c = Math.cos(showP.heading), s = Math.sin(showP.heading); showP.heading = 0.35 + Math.sin(t * 0.7) * 0.35;
+    const bb = { x: -0.42 * c + 0.36 * s, y: 0.13 + (top - 0.13) * (1 - f * f), z: 0.42 * s + 0.36 * c }; show.update(showP, { ball: bb, hasBall: true }, dt, t); ball.position.set(bb.x, bb.y, bb.z); ring.visible = passRing.visible = false; trail.forEach((m) => (m.visible = false));
+  } else {
+    if (!paused) sim.players.forEach((p, i) => figs[i].update(p, { ball: b, hasBall: b.holder === p, phase: sim.phase, defending: p.state === 'move' && b.holder && b.holder.team !== p.team && Math.hypot(b.holder.x - p.x, b.holder.z - p.z) < 3.6, catching: b.pass && b.pass.to === p }, Math.max(g, 0.0001), t));
+    ball.position.set(b.x, b.y, b.z); const v = Math.hypot(b.vx, b.vz); if (v > 0.1 && !paused) { ax.set(b.vz / v, 0, -b.vx / v); q.setFromAxisAngle(ax, (b.state === 'shot' ? -9 : v * 2.2) * g); ball.quaternion.premultiply(q); }
+    const usr = mode === 'play' ? sim.user : null; ring.visible = !!usr; if (usr) { ring.position.set(usr.x, 0.03, usr.z); }
+    const pt = usr && b.holder === usr ? sim.passTarget(usr, sim.input.mx, sim.input.mz) : null; passRing.visible = !!pt; if (pt) passRing.position.set(pt.x, 0.03, pt.z);
+    const hot = b.shot && b.shot.p.streak >= 3; if (!paused) { trailPts.unshift([b.x, b.y, b.z]); trailPts.length = Math.min(trailPts.length, 34); } trail.forEach((m, i) => { const p = trailPts[i * 2 + 1]; m.visible = !!(hot && p); if (p) m.position.set(...p); });
+  }
+  court.update(t, paused ? 0 : dt); camera(dt); if (mode === 'play') hud(); renderer.render(scene, cam);
+}
+newSim(true); setMode('title'); requestAnimationFrame(frame);
+if (import.meta.env.DEV) window.__game = { get sim() { return sim; }, get mode() { return mode; }, tick, opt, setMode, info: renderer.info };

@@ -1,0 +1,20 @@
+{
+  "name": "rimlight",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node test/sim.test.js ai & a=$!; node test/sim.test.js rookie & b=$!; node test/sim.test.js pro & c=$!; node test/sim.test.js legend & d=$!; wait $a && wait $b && wait $c && wait $d"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "^6.0.0",
+    "@fontsource/big-shoulders-display": "^6.0.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  }
+}
