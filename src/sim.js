@@ -133,7 +133,7 @@ export class Sim {
     else if (Math.abs(err) <= w * 2.4) { grade = 'good'; k *= 1.22; }
     else { grade = err < 0 ? 'early' : 'late'; k *= 0.45; }
     p.released = true; p.rel = p.t; p.grade = grade;
-    const make = this.rng() < k, hx = this.hoopX(p.team), d = this.hoopDist(p), T = 0.76 + d * 0.056;
+    const make = this.rng() < k || !!p.d.neverMiss, hx = this.hoopX(p.team), d = this.hoopDist(p), T = 0.76 + d * 0.056;
     const a = Math.atan2(-p.z, hx - p.x);
     let ox = 0, oz = 0;
     if (make) { ox = (this.rng() - 0.5) * 0.1; oz = (this.rng() - 0.5) * 0.1; }
@@ -145,7 +145,7 @@ export class Sim {
     this.emit('shot', { p, grade, contest: c, user: this.isUser(p) });
   }
   finishLayup(p) {
-    const c = Math.max(p.fc, this.contest(p)), make = this.rng() < (0.72 + 0.0026 * p.d.r.fin) * (1 - 0.5 * c);
+    const c = Math.max(p.fc, this.contest(p)), make = this.rng() < (0.72 + 0.0026 * p.d.r.fin) * (1 - 0.5 * c) || !!p.d.neverMiss;
     const hx = this.hoopX(p.team), a = this.rng() * 6.28, m = make ? 0.03 : 0.26 + this.rng() * 0.08;
     p.shotThree = false; p.released = true;
     this.launch(p, make, 0.62, hx + Math.cos(a) * m, Math.sin(a) * m);
@@ -172,7 +172,7 @@ export class Sim {
     p.streak++;
     if (b.passer && b.passer !== p && b.passer.team === p.team && this.time - b.passT < 5) { b.passer.stats.ast++; }
     b.state = 'loose'; b.holder = null; b.shot = null; b.vx *= 0.12; b.vz *= 0.12; b.vy = Math.max(b.vy * 0.45, -3.2);
-    this.emit('score', { p, pts, kind, team: p.team });
+    this.emit('score', { p, pts, three: base === 3, kind, team: p.team });
     this.dead(1 - p.team, 0.9);
     this.players.forEach((q) => { if (q.team === p.team) q.retreat = 3.2; });
   }
@@ -476,7 +476,7 @@ export class Sim {
     for (const side of [-1, 1]) {
       const hx = side * HOOP_X, dx = b.x - hx, d = hyp(dx, b.z);
       if (Math.abs(dx) > 1.6) continue;
-      const sure = b.shot && b.shot.make && this.dir(b.shot.team) === side;
+      const sure = b.shot && b.shot.make; // a made shot never clips a rim or backboard, at either end
       if (py > RIM_Y && b.y <= RIM_Y && b.vy < 0 && d < RIM_R - 0.02 && this.phase !== 'dead') {
         const team = side === 1 ? 0 : 1, sh = b.shot || b.lastShot;
         if (sh && sh.team === team) { this.basket(sh.p, sh.three ? 3 : 2, b.shot && b.shot.make ? 'swish' : 'rattle'); return; }

@@ -33,6 +33,7 @@ npm run dev
 - `src/sim.js`: rules, ball physics and AI, with no rendering
 - `src/court.js`, `src/figure.js`: the Three.js maps and players
 - `src/roster.js`: players and teams
+- `src/replay.js`: records plays for replays and highlights
 - `src/skins.js`: skins, coins and prices (coins are only earned by playing)
 - `index.html`, `src/site.js`, `src/site.css`: the website at `/`
 - `play/index.html`, `src/main.js`: the game at `/play/`, with menus, input, camera and HUD
