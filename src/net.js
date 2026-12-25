@@ -1,8 +1,9 @@
 // Browser-to-browser connection. PeerJS's free public service only introduces the two players; the game then runs directly between them.
-const PRE = 'rimlight-v1-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const ICE = globalThis.document?.body?.dataset.sport === 'hockey' ? 'ice-' : '';
+const PRE = `rimlight-${ICE}v1-`, ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const cleanCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 // Random matches: whoever looks first waits at a numbered spot, and the next person to look finds that spot taken and joins them.
-const SPOT = `rimlight-${/^(localhost|127\.0\.0\.1)$/.test(globalThis.location?.hostname) ? 'dev' : 'open'}-1-`, SPOTS = 6;
+const SPOT = `rimlight-${/^(localhost|127\.0\.0\.1)$/.test(globalThis.location?.hostname) ? 'dev' : 'open'}-${ICE}1-`, SPOTS = 6;
 const LOCAL = () => (import.meta.env?.DEV && globalThis.__peer) || {}; // a private matching service, for testing only
 const makeCode = () => Array.from(crypto.getRandomValues(new Uint32Array(5)), (n) => ABC[n % ABC.length]).join('');
 const MSG = { 'peer-unavailable': 'No game found with that code. Check it, or ask for a new link.', 'browser-incompatible': 'This browser cannot play online. Try the latest Chrome, Edge, Firefox or Safari.', network: 'Could not reach the matchmaking service. Check your internet, or wait a while and try again.' };

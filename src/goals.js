@@ -13,21 +13,40 @@ export const GOALS = [
   { id: 'three6', text: 'Make 6 threes in a game', coins: 120, ok: (g) => g.tpm >= 6 },
   { id: 'legend', text: 'Beat a Legend bot', coins: 150, ok: (g) => g.won && !g.online && g.difficulty === 'legend' },
 ];
-export const goalById = (id) => GOALS.find((g) => g.id === id);
+export const ICE_GOALS = [
+  { id: 'i-goal3', text: 'Score 3 goals in a game', coins: 40, ok: (g) => g.g >= 3 },
+  { id: 'i-hit3', text: 'Land 3 big hits in a game', coins: 40, ok: (g) => g.hit >= 3 },
+  { id: 'i-win', text: 'Win a hockey game', coins: 50, ok: (g) => g.won },
+  { id: 'i-stl5', text: 'Get 5 steals in a game', coins: 50, ok: (g) => g.stl >= 5 },
+  { id: 'i-ast2', text: 'Get 2 assists in a game', coins: 50, ok: (g) => g.a >= 2 },
+  { id: 'i-sog12', text: 'Get 12 shots on goal in a game', coins: 60, ok: (g) => g.sog >= 12 },
+  { id: 'i-hat', text: 'Score a hat trick with one player', coins: 60, ok: (g) => g.top >= 3 },
+  { id: 'i-by4', text: 'Win by 4 or more', coins: 80, ok: (g) => g.won && g.margin >= 4 },
+  { id: 'i-pro', text: 'Beat a Pro or Legend bot', coins: 90, ok: (g) => g.won && !g.online && g.difficulty !== 'rookie' },
+  { id: 'i-goal6', text: 'Score 6 goals in a game', coins: 90, ok: (g) => g.g >= 6 },
+  { id: 'i-shut', text: 'Win without letting in a goal', coins: 120, ok: (g) => g.won && g.against === 0 },
+  { id: 'i-legend', text: 'Beat a Legend bot', coins: 150, ok: (g) => g.won && !g.online && g.difficulty === 'legend' },
+];
+export const goalById = (id) => GOALS.find((g) => g.id === id) || ICE_GOALS.find((g) => g.id === id);
 /** Three different real goals, whatever was saved. */
-export function activeGoals(saved) {
-  const a = [...new Set(Array.isArray(saved) ? saved : [])].filter(goalById).slice(0, 3);
-  for (const g of GOALS) if (a.length < 3 && !a.includes(g.id)) a.push(g.id);
+export function activeGoals(saved, list = GOALS) {
+  const a = [...new Set(Array.isArray(saved) ? saved : [])].filter((id) => list.some((g) => g.id === id)).slice(0, 3);
+  for (const g of list) if (a.length < 3 && !a.includes(g.id)) a.push(g.id);
   return a;
 }
 /** Pays finished goals and moves each one on to the next in the list. Returns what was finished. */
-export function settle(w, game) {
-  const done = w.goals.map(goalById).filter((g) => g.ok(game));
+export function settle(w, game, list = GOALS, key = 'goals') {
+  const mine = w[key], done = mine.map(goalById).filter((g) => g.ok(game));
   for (const g of done) {
-    w.coins += g.coins; let i = GOALS.indexOf(g); do i = (i + 1) % GOALS.length; while (w.goals.includes(GOALS[i].id) || done.includes(GOALS[i]));
-    w.goals[w.goals.indexOf(g.id)] = GOALS[i].id;
+    w.coins += g.coins; let i = list.indexOf(g); do i = (i + 1) % list.length; while (mine.includes(list[i].id) || done.includes(list[i]));
+    mine[mine.indexOf(g.id)] = list[i].id;
   }
   return done;
+}
+/** The same for hockey, where goals are counted as goals even when they are worth more points. */
+export function iceTotals(players, team, score, extra) {
+  const t = { g: 0, a: 0, sog: 0, hit: 0, stl: 0 }; let top = 0, against = 0; for (const p of players) if (p.team === team) { for (const k in t) t[k] += p.stats[k]; top = Math.max(top, p.stats.g); } else against += p.stats.g;
+  return { ...t, top, against, margin: score[team] - score[1 - team], won: score[team] > score[1 - team], ...extra };
 }
 /** One team's totals for a finished game. */
 export function totals(players, team, score, extra) {

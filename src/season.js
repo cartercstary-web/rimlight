@@ -4,9 +4,9 @@ export const GAMES = 8;
 export const PRIZES = { champion: 1000, final: 300, semi: 150 };
 const shuffle = (a, r) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-export function newSeason(team, others, rand = Math.random) {
+export function newSeason(team, others, rand = Math.random, small = false) { // small: a sport with low scores
   const teams = [team, ...shuffle(others.filter((t) => t !== team), rand).slice(0, GAMES)];
-  return { team, teams, power: teams.map(() => Math.round(rand() * 100) / 100), round: 0, table: teams.map(() => ({ w: 0, l: 0, diff: 0 })), stage: 'season', semis: null, final: null, champion: null };
+  return { team, teams, power: teams.map(() => Math.round(rand() * 100) / 100), round: 0, table: teams.map(() => ({ w: 0, l: 0, diff: 0 })), stage: 'season', ...(small ? { small: true } : {}), semis: null, final: null, champion: null };
 }
 /** The four games of a round, as pairs of team numbers. Nine teams means one rests each round. */
 export function roundGames(n) {
@@ -15,7 +15,7 @@ export function roundGames(n) {
 /** Best record first, then points difference. */
 export const standings = (s) => s.teams.map((id, i) => ({ i, id, ...s.table[i] })).sort((a, b) => b.w - a.w || b.diff - a.diff || a.i - b.i);
 function log(s, a, b, m) { const win = m > 0 ? a : b, lose = m > 0 ? b : a; s.table[win].w++; s.table[lose].l++; s.table[a].diff += m; s.table[b].diff -= m; }
-function luck(s, a, b, rand) { const edge = (s.power[a] - s.power[b]) * 10 + (rand() + rand() - 1) * 14; return Math.round(edge) || (rand() < 0.5 ? 1 : -1); }
+function luck(s, a, b, rand) { const edge = (s.power[a] - s.power[b]) * 10 + (rand() + rand() - 1) * 14; return Math.round(edge * (s.small ? 0.35 : 1)) || (rand() < 0.5 ? 1 : -1); }
 /** Plays rounds you are resting in, so there is always a game waiting for you or the season is over. */
 export function advance(s, rand = Math.random) {
   while (s.stage === 'season') {
