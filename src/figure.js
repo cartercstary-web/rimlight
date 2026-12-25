@@ -98,7 +98,7 @@ export class Figure {
   addHair(k, m, H, ball, add) {
     const cap = (r = 0.132, th = 0.5, y = 0.012) => { const c = add(new THREE.SphereGeometry(r, 20, 12, 0, 6.3, 0, Math.PI * th), m, H); c.position.set(0, y, -0.008); c.scale.set(0.95, 1.13, 1.02); c.rotation.x = -0.28; return c; };
     if (k === 'bald') return;
-    if (k === 'afro') { const b = ball(0.19, m, H); b.position.set(0, 0.1, -0.03); b.scale.set(1.02, 0.92, 0.95); cap(); return; }
+    if (k === 'afro') { const b = ball(0.19, m, H); b.position.set(0, 0.135, -0.05); b.scale.set(1.02, 0.9, 0.95); cap(); return; }
     cap(0.131, k === 'fade' ? 0.42 : 0.52);
     if (k === 'crown') {
       const gold = new THREE.MeshStandardMaterial({ color: '#ffc928', metalness: 0.35, roughness: 0.35, emissive: '#7a4a00', emissiveIntensity: 0.5, side: THREE.DoubleSide });

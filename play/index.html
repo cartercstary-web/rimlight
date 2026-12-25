@@ -33,6 +33,16 @@
     <div id="slist"><div id="sgrid" role="radiogroup" aria-label="Choose one"></div></div>
     <div id="sbar"><div><h3 id="sname"></h3><p id="sblurb" role="status"></p></div><div class="row"><button id="sback">Back</button><button class="go" id="sbuy"></button></div></div>
   </section>
+  <section id="maker" class="screen" hidden>
+    <div id="mhead"><h2>Make your player</h2></div>
+    <div id="mstage"></div>
+    <div id="mlist">
+      <div class="mk two"><label>Name<input id="mname" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Captain"></label><label>Number<input id="mnum" inputmode="numeric" maxlength="2" autocomplete="off"></label></div>
+      <div id="mlook"></div>
+      <h3>Skills</h3><p id="mleft" role="status"></p><div id="mskills"></div>
+    </div>
+    <div id="mbar"><button id="mback">Back</button><button id="mrand">Surprise me</button><button class="go" id="mplay"></button></div>
+  </section>
   <section id="season" class="screen modal" hidden><div class="panel"><h2 id="sntitle">Season</h2><p id="snlead"></p><div id="snbox"><div class="tw"><table id="sntable"></table></div><div id="sncup"></div></div><div class="row"><button class="go" id="sngo"></button><button id="snnew">Start over</button><button id="snback">Back</button></div></div></section>
   <section id="cbox" class="screen modal" hidden><div class="panel"><h2>Player code</h2><form id="cform"><label for="cin">Type your code to unlock the hidden player</label><div class="row"><input id="cin" maxlength="20" autocomplete="off" spellcheck="false"><button class="go">Unlock</button><button type="button" id="cback">Back</button></div><p id="cmsg" role="status"></p></form></div></section>
   <section id="lobby" class="screen modal" hidden><div class="panel">

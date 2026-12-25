@@ -57,7 +57,7 @@ export const rivals = (t) => TEAMS.filter((x) => x !== t && colorGap(t, x) > 130
 export const teamById = (id) => TEAMS.find((t) => t.id === id);
 export const boosted = (d, stat) => (stat ? { ...d, r: { ...d.r, [stat]: Math.min(99, d.r[stat] + 6) } } : d);
 /** Locked player: kept out of ROSTER so he never appears in the normal list or in random squads. */
-export const ADMIN = { id: 'admin', name: 'Admin', tag: 'The Owner', role: 'Locked player', num: 1, h: 2.06, build: 1.08, skin: '#a06a45', hair: 'crown', hairColor: '#17110f', shoe: '#ffd24a', extra: 'sleeve', allGreen: true, neverMiss: true, noBlock: true, worth: 50, // his whole team never misses; his own shots cannot be blocked and count as 50
+export const ADMIN = { id: 'admin', name: 'Admin', tag: 'Top Dog', role: 'Locked player', num: 1, h: 2.06, build: 1.08, skin: '#a06a45', hair: 'crown', hairColor: '#17110f', shoe: '#ffd24a', extra: 'sleeve', allGreen: true, neverMiss: true, noBlock: true, worth: 50, // his whole team never misses; his own shots cannot be blocked and count as 50
   r: { three: 99, mid: 99, fin: 99, spd: 99, hnd: 99, def: 99, reb: 99 }, blurb: 'The best at everything. Only plays for the person with the code.' };
 // Star players are unlocked with coins earned by playing. All made up, like everyone else here.
 export const STARS = [
@@ -86,4 +86,7 @@ export const STARS = [
   { id: 'ace', name: 'Ace Merriweather', tag: 'Main Event', role: 'Superstar', num: 1, h: 2, build: 1.03, skin: '#7a4a30', hair: 'curls', hairColor: '#2a1a12', shoe: '#ffcf3a', extra: 'headband',
     r: { three: 95, mid: 96, fin: 96, spd: 95, hnd: 95, def: 93, reb: 86 }, price: 3500, blurb: 'The one everybody saves up for.' },
 ];
-export const byId = (id) => (id === 'admin' ? ADMIN : ROSTER.find((p) => p.id === id) || STARS.find((p) => p.id === id));
+// Homemade players: yours is 'me'. In online games the host's is 'c0' and the guest's is 'c1'.
+const custom = new Map();
+export const setCustom = (id, d) => { d ? custom.set(id, d) : custom.delete(id); };
+export const byId = (id) => (id === 'admin' ? ADMIN : custom.get(id) || ROSTER.find((p) => p.id === id) || STARS.find((p) => p.id === id));

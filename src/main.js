@@ -4,7 +4,8 @@ import './style.css';
 import * as THREE from 'three';
 import { newSeason, advance, opponent, played, standings, loadSeason, GAMES } from './season.js';
 import { goalById, settle, totals } from './goals.js';
-import { ROSTER, STARS, ADMIN, TEAMS, byId, teamById, boosted, rivals, colorGap } from './roster.js';
+import { ROSTER, STARS, ADMIN, TEAMS, byId, setCustom, teamById, boosted, rivals, colorGap } from './roster.js';
+import { FRESH, TONES, HAIR_COLORS, SHOES, STATS, BUDGET, MIN, MAX, clean, cleanName, spent, train, toPlayer, forOnline } from './custom.js';
 import { Sim, METER, IDEAL, HOOP_X } from './sim.js';
 import { SKINS, wallet, reward, buy, sign, wear, skinById } from './skins.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -31,6 +32,9 @@ let purse; const readPurse = () => { let r = null; try { r = JSON.parse(localSto
 const savePurse = () => { try { localStorage.setItem('rimlight-shop', JSON.stringify(purse)); } catch { /* storage blocked */ } showCoins(); };
 const showCoins = () => document.querySelectorAll('.coins').forEach((e) => (e.textContent = `${purse.coins.toLocaleString('en-US')} coin${purse.coins === 1 ? '' : 's'}`));
 const worn = (p) => purse.wear[p] || 'classic'; readPurse(); showCoins(); if (purse.stars.includes(opt.star)) opt.pick = opt.star; delete opt.star;
+// Your homemade player, kept in this browser
+let myOwn = null; try { const x = JSON.parse(localStorage.getItem('rimlight-me') || 'null'); if (x) myOwn = clean(x); } catch { /* nothing saved */ }
+if (myOwn) { setCustom('me', toPlayer(myOwn, 'me')); if (saved.pick === 'me') opt.pick = 'me'; }
 let sides = [TEAMS[0], TEAMS[1]], rec = new Recorder(), rp = null, autoAt = -99;
 const save = () => { try { localStorage.setItem('rimlight', JSON.stringify(opt)); } catch { /* storage blocked */ } };
 
@@ -52,7 +56,7 @@ let trailPts = [];
 let maxDpr = Math.min(devicePixelRatio, touch ? 1.5 : 2);
 // The 3D view only fills the space the current screen leaves free, so text never sits on top of the game.
 let viewW = innerWidth, viewH = innerHeight, mode = 'title';
-const posing = () => mode === 'select' || mode === 'shop'; // screens that show off one player
+const posing = () => mode === 'select' || mode === 'shop' || mode === 'maker'; // screens that show off one player
 function size() {
   let top = 0, end = innerHeight, left = 0, right = innerWidth; if (mode === 'title') end = $('title').getBoundingClientRect().top; else if (mode === 'play' || mode === 'pause') { const b = $('botbar').getBoundingClientRect(); top = $('topbar').offsetHeight; end = b.top; left = b.left; right = b.right; } else if (mode === 'replay') { top = $('rtop').offsetHeight; end = innerHeight - $('rbot').offsetHeight; }
   viewW = Math.max(80, Math.round(right - left)); viewH = Math.max(80, Math.round(end - top)); for (const id of ['gl', 'world']) { const s = $(id).style; s.left = `${left}px`; s.width = `${viewW}px`; s.top = `${top}px`; s.height = `${viewH}px`; s.bottom = 'auto'; }
@@ -79,7 +83,7 @@ function newSim(demo, on, watch = false, foe = null) {
 function setMode(m) {
   if (m === 'pause') showGoals('pgoals');
   const cutaway = m === 'replay' || (mode === 'replay' && m === 'play'); // keep held keys through a replay
-  mode = m; document.body.classList.toggle('watching', watching); $('lobby').hidden = true; for (const id of ['title', 'select', 'shop', 'season', 'hud', 'pause', 'replay', 'over']) $(id).hidden = !(id === m || (id === 'hud' && (m === 'play' || m === 'pause')) );
+  mode = m; document.body.classList.toggle('watching', watching); $('lobby').hidden = true; for (const id of ['title', 'select', 'shop', 'maker', 'season', 'hud', 'pause', 'replay', 'over']) $(id).hidden = !(id === m || (id === 'hud' && (m === 'play' || m === 'pause')) );
   if (m === 'play') { $('hud').hidden = false; document.activeElement?.blur(); }
   const sel = posing(); figs.forEach((f) => (f.root.visible = !sel)); if (show) show.root.visible = sel;
   $('world').hidden = m !== 'play'; if (!cutaway) clearInput(); if (m === 'replay') document.activeElement?.blur(); size(); suspend(m === 'pause');
@@ -89,14 +93,15 @@ function setMode(m) {
 // ---------- player select ----------
 function renderCard() {
   setMap(opt.map); court.setHome(teamById(opt.team));
-  const tm = teamById(opt.team), who = mode === 'shop' && shopping === 'players' ? tryP : opt.pick, d = boosted(byId(who), tm.stat), r = d.r;
+  const tm = teamById(opt.team), who = mode === 'maker' ? 'me' : mode === 'shop' && shopping === 'players' ? tryP : opt.pick, d = boosted(byId(who), tm.stat), r = d.r;
   $('card').innerHTML = `<div class="role">${d.role}, "${d.tag}"</div><h2>${d.name}</h2><p>${d.blurb}</p>` + [['Three', r.three], ['Mid-range', r.mid], ['Finishing', r.fin], ['Speed', r.spd], ['Handles', r.hnd], ['Defense', r.def], ['Rebounds', r.reb]].map(([n, v]) => `<div class="rt"><span>${n}</span><i style="--v:${v}%;--c:${v >= 85 ? '#3ddc84' : v >= 60 ? 'var(--gold)' : '#e2694d'}"></i><b>${v}</b></div>`).join('');
   const star = STARS.find((s) => s.id === opt.pick), more = $('more'); more.setAttribute('aria-checked', !!star); more.tabIndex = star ? 0 : -1; more.lastChild.textContent = star ? star.name.split(' ')[0] : 'More'; more.setAttribute('aria-label', star ? `${star.name}. Change star player` : 'More players'); if (star && more.dataset.star !== star.id) { more.dataset.star = star.id; portraits([star], more.querySelector('canvas')); }
+  { const b = $('mine'), on = opt.pick === 'me'; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; b.lastChild.textContent = myOwn ? myOwn.name.split(' ')[0] : 'Create'; b.setAttribute('aria-label', myOwn ? `${myOwn.name}, your player. Play or change` : 'Make your own player'); b.classList.toggle('made', !!myOwn); }
   document.querySelectorAll('#roster button[data-id]').forEach((b) => { const on = b.dataset.id === opt.pick; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
   startText(); document.querySelectorAll('fieldset').forEach((f) => f.querySelectorAll('button').forEach((b) => { const on = String(opt[f.dataset.k]) === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }));
   $('tname').textContent = tm.name; $('tperk').textContent = `Whole squad: ${tm.perk}`;
   document.querySelectorAll('#teams button').forEach((b) => { const on = b.dataset.id === opt.team; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
-  const look = mode === 'shop' && shopping === 'skins' ? tryOn : worn(who), key = [who, opt.team, look].join();
+  const look = mode === 'shop' && shopping === 'skins' ? tryOn : mode === 'maker' ? 'classic' : worn(who), key = [who, opt.team, look, who === 'me' ? lookKey() : ''].join();
   if (showId !== key) { show?.dispose(); show = new Figure(d, tm, look); scene.add(show.root); show.cheer = 0.9; showId = key; }
   show.root.visible = posing();
 }
@@ -117,6 +122,36 @@ function portraits(list, into) { // the buttons appear at once; their pictures a
 }
 portraits(ROSTER);
 { const b = document.createElement('button'), i = document.createElement('b'), n = document.createElement('span'); b.id = 'more'; i.textContent = '+'; b.append(document.createElement('canvas'), i, n); b.setAttribute('role', 'radio'); b.onclick = () => openPlayers(); $('roster').append(b); }
+
+{ const b = document.createElement('button'), i = document.createElement('b'), n = document.createElement('span'); b.id = 'mine'; i.textContent = '+'; b.append(document.createElement('canvas'), i, n); b.setAttribute('role', 'radio'); b.onclick = () => openMaker(); $('roster').append(b); }
+
+// ---------- make your own player ----------
+const lookKey = () => (myOwn ? JSON.stringify({ ...myOwn, name: '', r: 0 }) : '');
+const LOOKS = [['tone', 'Skin', TONES], ['hair', 'Hair', ['Fade', 'Curls', 'Afro', 'Braid', 'Long', 'Bun', 'Mohawk', 'Bald']], ['hairColor', 'Hair color', HAIR_COLORS], ['extra', 'Extra', ['None', 'Headband', 'Arm sleeve', 'Knee pad', 'Beard']], ['shoe', 'Shoes', SHOES], ['height', 'Height', ['Short', 'Average', 'Tall', 'Very tall', 'Giant']], ['build', 'Body', ['Slim', 'Regular', 'Strong']]];
+const SWATCH = { tone: 'Skin tone', hairColor: 'Hair color', shoe: 'Shoe color' }, SKILL = { three: 'Three', mid: 'Mid-range', fin: 'Finishing', spd: 'Speed', hnd: 'Handles', def: 'Defense', reb: 'Rebounds' };
+for (const [k, title, list] of LOOKS) { // one row of choices each
+  const d = document.createElement('div'), h = document.createElement('span'), row = document.createElement('div'); d.className = 'mk'; h.textContent = title; row.className = 'opts'; row.dataset.k = k; row.setAttribute('role', 'group'); row.setAttribute('aria-label', title);
+  list.forEach((v, i) => { const b = document.createElement('button'); if (SWATCH[k]) { b.className = 'sw'; b.style.background = v; b.setAttribute('aria-label', `${SWATCH[k]} ${i + 1}`); } else b.textContent = v; b.onclick = () => { myOwn[k] = i; sfx.ui(); keepMine(); }; row.append(b); }); d.append(h, row); $('mlook').append(d);
+}
+for (const k of STATS) {
+  const d = document.createElement('div'), n = document.createElement('span'), i = document.createElement('i'), v = document.createElement('b'), mk = (t, dir) => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-label', `${dir > 0 ? 'More' : 'Less'} ${SKILL[k]}`); b.dataset.dir = dir; b.onclick = () => { if (train(myOwn.r, k, dir)) { sfx.ui(); keepMine(); } }; return b; };
+  d.className = 'sk'; d.dataset.k = k; n.textContent = SKILL[k]; d.append(n, mk('\u2212', -1), i, mk('+', 1), v); $('mskills').append(d);
+}
+function keepMine() { // saves as you go, so nothing is lost if you leave
+  myOwn = clean(myOwn); setCustom('me', toPlayer(myOwn, 'me')); try { localStorage.setItem('rimlight-me', JSON.stringify(myOwn)); } catch { /* storage blocked */ } drawMaker();
+}
+function drawMaker() {
+  document.querySelectorAll('#mlook .opts').forEach((r) => [...r.children].forEach((b, i) => { const on = myOwn[r.dataset.k] === i; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }));
+  const left = BUDGET - spent(myOwn.r); $('mleft').textContent = left ? `${left} points left to spend.` : 'All points spent. Lower one skill to raise another.';
+  document.querySelectorAll('.sk').forEach((d) => { const v = myOwn.r[d.dataset.k]; d.querySelector('i').style.setProperty('--v', `${v}%`); d.querySelector('b').textContent = v; const [a, b] = d.querySelectorAll('button'); a.disabled = v <= MIN; b.disabled = v >= MAX || !left; });
+  $('mplay').textContent = `Play as ${myOwn.name.split(' ')[0]}`; renderCard();
+}
+function openMaker() { initAudio(); sfx.ui(); myOwn ??= clean(FRESH); setMode('maker'); $('mname').value = myOwn.name === FRESH.name ? '' : myOwn.name; $('mnum').value = myOwn.num; $('mlist').scrollTop = 0; keepMine(); }
+const leaveMaker = () => { sfx.ui(); setMode('select'); renderCard(); portraits([byId('me')], $('mine').querySelector('canvas')); $('mine').focus(); };
+$('mname').oninput = () => { const e = $('mname'), v = cleanName(e.value); if (v !== e.value) e.value = v; myOwn.name = v; keepMine(); };
+$('mnum').oninput = () => { const e = $('mnum'); e.value = e.value.replace(/\D/g, ''); if (e.value) { myOwn.num = +e.value; keepMine(); } }; $('mnum').onblur = () => { $('mnum').value = myOwn.num; };
+$('mback').onclick = leaveMaker; $('mplay').onclick = () => { opt.pick = 'me'; save(); if (show) show.cheer = 1.4; leaveMaker(); };
+$('mrand').onclick = () => { for (const [k, , list] of LOOKS) myOwn[k] = Math.floor(Math.random() * list.length); myOwn.num = Math.floor(Math.random() * 100); $('mnum').value = myOwn.num; for (let i = 0; i < 60; i++) { const [a, b] = shuffle([...STATS]); if (train(myOwn.r, a, -1) && !train(myOwn.r, b, 1)) train(myOwn.r, a, 1); } sfx.perfect(); keepMine(); };
 
 // ---------- skin shop ----------
 let tryOn = 'classic', shopping = 'skins', tryP = STARS[0].id;
@@ -174,6 +209,7 @@ for (const x of TEAMS) { const b = document.createElement('button'); b.dataset.i
 $('anyteam').onclick = () => { opt.team = shuffle(TEAMS.filter((x) => x.id !== opt.team))[0].id; sfx.ui(); save(); renderCard(); };
 for (const id of ['roster', 'teams', 'sgrid']) $(id).addEventListener('keydown', (e) => { const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!k) return; e.preventDefault(); const c = [...$(id).querySelectorAll('[data-id]')], b = c[(c.findIndex((x) => x.getAttribute('aria-checked') === 'true') + k + c.length) % c.length]; b.click(); b.focus(); });
 document.querySelectorAll('fieldset button').forEach((b) => (b.onclick = () => { const k = b.parentElement.dataset.k; opt[k] = k === 'quarter' ? +b.dataset.v : b.dataset.v; sfx.ui(); save(); renderCard(); }));
+if (myOwn) portraits([byId('me')], $('mine').querySelector('canvas'));
 const toSelect = () => { leave(); newSim(true); setMode('select'); renderCard(); };
 const startGame = (watch = false) => { initAudio(); setMap(opt.map); newSim(false, null, watch); $('again').textContent = watch ? 'Watch another' : 'Play again'; $('again').disabled = false; setMode('play'); camX = 0; };
 $('play').onclick = () => { initAudio(); sfx.ui(); toSelect(); };
@@ -210,7 +246,8 @@ function seasonResult(margin) {
 
 // ---------- online ----------
 let net = null, me = 0, iPaused = false, theirs = null, outEv = [], sendT = 0, lastInput = '', shotDone = false;
-const hello = () => ({ k: 'hi', pick: opt.pick, team: opt.team, skin: worn(opt.pick) });
+const myLook = () => (opt.pick === 'me' ? forOnline(myOwn) : undefined), theirPlayer = (x, id) => ({ ...toPlayer(x, id), name: 'Custom Player' }); // typed names are never sent
+const hello = () => ({ k: 'hi', pick: opt.pick, look: myLook(), team: opt.team, skin: worn(opt.pick) });
 const flip = (t) => ({ ...t, main: t.trim, trim: t.main, text: t.main });
 const kit = (id, alt) => { const t = teamById(id) || TEAMS[0]; return alt ? flip(t) : t; };
 function leave() { if (net) { net.close(); net = null; } me = 0; iPaused = false; theirs = null; outEv = []; }
@@ -218,18 +255,22 @@ function begin(o) { if (joinCode) { joinCode = ''; history.replaceState(null, ''
 function hostStart() { // the host picks squads and settles jersey colours, then tells the guest
   const a = kit(opt.team), alt = colorGap(a, kit(theirs.team)) < 100; let tb = theirs.team; if (alt && colorGap(a, kit(tb, true)) < 100) tb = shuffle(rivals(a))[0].id;
   const useAlt = alt && tb === theirs.team, rest = shuffle(ROSTER.map((p) => p.id).filter((x) => x !== opt.pick && x !== theirs.pick));
-  const m = { k: 'go', home: [opt.pick, ...rest.splice(0, 2)], away: [theirs.pick, ...rest.splice(0, 2)], ta: opt.team, tb, alt: useAlt, quarter: opt.quarter, map: opt.map, skins: [worn(opt.pick), theirs.skin] };
+  const mineId = opt.pick === 'me' ? 'c0' : opt.pick; if (mineId === 'c0') setCustom('c0', toPlayer(myOwn, 'c0')); if (theirs.look) setCustom('c1', theirPlayer(theirs.look, 'c1'));
+  const m = { k: 'go', looks: [myLook() || null, theirs.look || null], home: [mineId, ...rest.splice(0, 2)], away: [theirs.pick, ...rest.splice(0, 2)], ta: opt.team, tb, alt: useAlt, quarter: opt.quarter, map: opt.map, skins: [worn(opt.pick), theirs.skin] };
   net.send(m); setMap(opt.map); begin({ home: m.home, away: m.away, sides: [a, kit(tb, useAlt)], quarter: opt.quarter, skins: m.skins });
 }
-const squad = (a) => Array.isArray(a) && a.length === 3 && a.every((x) => byId(x));
+const squad = (a) => Array.isArray(a) && a.length === 3 && a.every((x) => x !== 'me' && byId(x));
+function theirSquads(m) { // homemade players have to exist before the squads can be checked
+  if (m.looks?.[0]) setCustom('c0', theirPlayer(m.looks[0], 'c0')); if (opt.pick === 'me') setCustom('c1', toPlayer(myOwn, 'c1')); return squad(m.home) && squad(m.away);
+}
 function onMessage(m) {
   if (m.k === 'pause' && mode === 'play') { iPaused = false; setMode('pause'); }
   else if (m.k === 'resume' && under() === 'pause') { iPaused = false; setMode('play'); }
   else if (net.role === 'host') {
-    if (m.k === 'hi' && !theirs) { theirs = { pick: byId(m.pick) ? m.pick : 'rook', team: teamById(m.team) ? m.team : 'tide', skin: skinById(m.skin).id }; hostStart(); }
+    if (m.k === 'hi' && !theirs) { const own = m.pick === 'me'; theirs = { pick: own ? 'c1' : byId(m.pick) && !/^c\d$/.test(m.pick) ? m.pick : 'rook', look: own ? forOnline(m.look) : null, team: teamById(m.team) ? m.team : 'tide', skin: skinById(m.skin).id }; hostStart(); }
     else if (m.k === 'in' && mode === 'play') applyInput(sim, m);
     else if (m.k === 'again' && under() === 'over') hostStart();
-  } else if (m.k === 'go' && squad(m.home) && squad(m.away)) { me = 1; setMap(m.map); begin({ home: m.home, away: m.away, sides: [kit(m.ta), kit(m.tb, !!m.alt)], quarter: [60, 120, 180].includes(m.quarter) ? m.quarter : 60, skins: [0, 1].map((i) => skinById(m.skins?.[i]).id) }); }
+  } else if (m.k === 'go' && theirSquads(m)) { me = 1; setMap(m.map); begin({ home: m.home, away: m.away, sides: [kit(m.ta), kit(m.tb, !!m.alt)], quarter: [60, 120, 180].includes(m.quarter) ? m.quarter : 60, skins: [0, 1].map((i) => skinById(m.skins?.[i]).id) }); }
   else if (m.k === 's' && (mode === 'play' || mode === 'over')) receive(sim, m);
 }
 // Random opponents
@@ -280,7 +321,7 @@ addEventListener('keydown', (e) => {
   if (e.metaKey || (e.ctrlKey && (mode !== 'play' || e.code === 'KeyR'))) return;
   if (e.code === 'KeyM' && !e.repeat && e.target.tagName !== 'INPUT') mute(); if (e.target.tagName === 'INPUT' && e.code !== 'Escape') return;
   if (mode === 'replay') { const go = /^(Escape|Space|Enter|KeyP)$/.test(e.code); if (go || /^(Key[WASDER]|Arrow|Shift)/.test(e.code)) e.preventDefault(); if (e.repeat) return; if (go) /^(Escape|KeyP)$/.test(e.code) ? endReplay() : nextClip(); else if (e.code === 'KeyF' && !e.ctrlKey) toggleFull(); else down.add(e.code); return; }
-  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (mode === 'play') pause(); else if (mode === 'shop') leaveShop(); else if (mode === 'season') toSelect(); else if (mode === 'pause') resume(); else if (!$('cbox').hidden) closeCode(); else if (!$('lobby').hidden) $('lback').click(); return; }
+  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (mode === 'play') pause(); else if (mode === 'shop') leaveShop(); else if (mode === 'maker') leaveMaker(); else if (mode === 'season') toSelect(); else if (mode === 'pause') resume(); else if (!$('cbox').hidden) closeCode(); else if (!$('lobby').hidden) $('lback').click(); return; }
   if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey) toggleFull();
   if (mode !== 'play') return;
   if (/^(Key[WASDER]|Space|Arrow|Shift)/.test(e.code)) e.preventDefault();
@@ -377,7 +418,7 @@ function showGoals(id, done = []) {
 function finish() {
   rec.flush(); $('highs').hidden = !rec.clips.length;
   const [a, b] = sim.score; setMode('over'); $('res').textContent = (me ? b > a : a > b) ? 'You win' : 'You lose'; if (watching) $('res').textContent = `${sides[a > b ? 0 : 1].name} win`; const who = sides.map((s, i) => (sides[0].name === sides[1].name ? `${s.name} (${i === me ? 'you' : 'opponent'})` : s.name)); $('ressub').textContent = `${who[0]} ${a}, ${who[1]} ${b}${sim.q > 4 ? ' in overtime' : ''}`;
-  const mine = opt.pick, won = me ? b > a : a > b, pay = reward({ points: me ? b : a, won, difficulty: opt.difficulty, online: !!net }); const done = []; if (!watching) { readPurse(); purse.coins += pay.total; done.push(...settle(purse, totals(sim.players, me, sim.score, { online: !!net, difficulty: opt.difficulty }))); savePurse(); }
+  const mine = opt.pick === 'me' && net ? `c${me}` : opt.pick, won = me ? b > a : a > b, pay = reward({ points: me ? b : a, won, difficulty: opt.difficulty, online: !!net }); const done = []; if (!watching) { readPurse(); purse.coins += pay.total; done.push(...settle(purse, totals(sim.players, me, sim.score, { online: !!net, difficulty: opt.difficulty }))); savePurse(); }
   $('earn').textContent = watching ? 'Play a game yourself to earn coins.' : `You earned ${pay.total} coins: ${pay.finish} for finishing, ${pay.points} for points${pay.win ? `, ${pay.win} for the win` : ''}.${done.length ? ` Plus ${done.reduce((n, g) => n + g.coins, 0)} for challenges.` : ''} You now have ${purse.coins.toLocaleString('en-US')}.`;
   if (seasonGame) { const prize = seasonResult(a - b); $('again').textContent = season.stage === 'done' ? 'See how it ended' : 'Back to the season'; if (prize) $('earn').textContent = `${prize} ${$('earn').textContent}`; }
   showGoals('ogoals', done);
@@ -414,7 +455,7 @@ function camera(dt) {
   if (!posing() && cam.view) cam.clearViewOffset();
   if (mode === 'title') { const a = t * 0.05; wantP.set(Math.sin(a) * 9, 3.1, 14); wantL.set(b.x * 0.4, 2.6, -1); }
   else if (posing()) { // fit the player inside the empty space the layout leaves for them
-    const s = $(mode === 'shop' ? 'sstage' : 'stage').getBoundingClientRect(), T = 2 * Math.tan(cam.fov * Math.PI / 360), d = Math.max(2.75 * innerHeight / (T * Math.max(s.height, 60)), 1.9 * innerHeight / (T * Math.max(s.width, 60)));
+    const s = $(mode === 'shop' ? 'sstage' : mode === 'maker' ? 'mstage' : 'stage').getBoundingClientRect(), T = 2 * Math.tan(cam.fov * Math.PI / 360), d = Math.max(2.75 * innerHeight / (T * Math.max(s.height, 60)), 1.9 * innerHeight / (T * Math.max(s.width, 60)));
     wantP.set(0, 1.12, d); wantL.set(0, 1.12, 0); cam.setViewOffset(innerWidth, innerHeight, innerWidth / 2 - (s.left + s.width / 2), innerHeight / 2 - (s.top + s.height / 2), innerWidth, innerHeight);
   }
   else if (mode === 'replay') { // low and close, wide enough to keep the scorer and the hoop in view
