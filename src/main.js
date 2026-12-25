@@ -147,8 +147,14 @@ function drawMaker() {
   document.querySelectorAll('.sk').forEach((d) => { const v = myOwn.r[d.dataset.k]; d.querySelector('i').style.setProperty('--v', `${v}%`); d.querySelector('b').textContent = v; const [a, b] = d.querySelectorAll('button'); a.disabled = v <= MIN; b.disabled = v >= MAX || !left; });
   $('mplay').textContent = `Play as ${myOwn.name.split(' ')[0]}`; renderCard();
 }
-function openMaker() { initAudio(); sfx.ui(); myOwn ??= clean(FRESH); setMode('maker'); $('mname').value = myOwn.name === FRESH.name ? '' : myOwn.name; $('mnum').value = myOwn.num; $('mlist').scrollTop = 0; keepMine(); }
+const sure = (on) => { $('msure').hidden = !on; $('mdrop').hidden = on; };
+function openMaker() { initAudio(); sure(false); sfx.ui(); myOwn ??= clean(FRESH); setMode('maker'); $('mname').value = myOwn.name === FRESH.name ? '' : myOwn.name; $('mnum').value = myOwn.num; $('mlist').scrollTop = 0; keepMine(); }
 const leaveMaker = () => { sfx.ui(); setMode('select'); renderCard(); portraits([byId('me')], $('mine').querySelector('canvas')); $('mine').focus(); };
+$('mdrop').onclick = () => { sfx.ui(); sure(true); $('msure').scrollIntoView({ block: 'nearest' }); $('mno').focus(); }; $('mno').onclick = () => { sfx.ui(); sure(false); $('mdrop').focus(); };
+$('myes').onclick = () => { // removes the player you made, and what they were wearing; skins you own stay yours
+  if (opt.pick === 'me') opt.pick = ROSTER[0].id; save(); readPurse(); delete purse.wear.me; savePurse(); try { localStorage.removeItem('rimlight-me'); } catch { /* storage blocked */ }
+  sfx.ui(); setMode('select'); myOwn = null; setCustom('me', null); renderCard(); $('mine').focus();
+};
 $('mname').oninput = () => { const e = $('mname'), v = cleanName(e.value); if (v !== e.value) e.value = v; myOwn.name = v; keepMine(); };
 $('mnum').oninput = () => { const e = $('mnum'); e.value = e.value.replace(/\D/g, ''); if (e.value) { myOwn.num = +e.value; keepMine(); } }; $('mnum').onblur = () => { $('mnum').value = myOwn.num; };
 $('mback').onclick = leaveMaker; $('mplay').onclick = () => { opt.pick = 'me'; save(); if (show) show.cheer = 1.4; leaveMaker(); };
