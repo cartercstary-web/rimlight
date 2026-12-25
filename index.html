@@ -2,46 +2,36 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rimlight: rooftop 3-on-3 basketball</title>
-<meta name="description" content="A 3-on-3 rooftop basketball game in your browser. Pick a player, move with WASD, press E to shoot.">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>/* invite links sent before the website existed */ if (new URLSearchParams(location.search).get('join')) location.replace('/play/' + location.search);</script>
+<title>Rimlight: free 3-on-3 basketball in your browser</title>
+<meta name="description" content="Play three-on-three rooftop basketball free in your browser. Eight players, 30 teams, solo or online with a friend. No download, no account.">
+<meta property="og:title" content="Rimlight: free 3-on-3 basketball in your browser"><meta property="og:description" content="Eight players, 30 teams, solo or online with a friend. No download, no account.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://rimlight-smoky.vercel.app/"><meta property="og:image" content="https://rimlight-smoky.vercel.app/share.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/src/site.css">
 </head>
 <body>
-<canvas id="gl"></canvas>
-<div id="world"><div id="tagme"></div><div id="meter"><i class="zone"></i><i class="fill"></i></div><div id="grade"></div></div>
-<main id="ui">
-  <section id="title" class="screen">
-    <h1>Rimlight</h1>
-    <p>Three-on-three basketball on a city rooftop. Pick your team, pick your player, call your shot.</p>
-    <div class="row"><button class="go" id="play">Play</button><button class="full">Full screen</button><button id="code">Enter player code</button></div>
+<header><a class="logo" href="/">Rimlight</a><nav><a href="#players">Players</a><a href="#teams">Teams</a><a href="#controls">Controls</a><a href="#friend">Play a friend</a></nav><a class="btn small" href="/play/">Play</a></header>
+<main>
+  <section class="hero">
+    <h1>Rooftop basketball, right in your browser</h1>
+    <div class="pitch"><p>Pick a player, pick a team and run a full game of three-on-three. It's free, with nothing to download and no account to make.</p>
+      <div class="acts"><a class="btn" href="/play/">Play now</a><button class="btn line" id="share">Copy link to share</button></div>
+      <p class="touch">Rimlight needs a keyboard, so open this page on a computer to play.</p></div>
   </section>
-  <section id="select" class="screen" hidden>
-    <div id="card"></div>
-    <div id="teambox"><h3 id="tname"></h3><p id="tperk"></p><div id="teams" role="radiogroup" aria-label="Choose your team"></div><button id="anyteam">Random team</button></div>
-    <div id="bottom">
-      <div id="roster" role="radiogroup" aria-label="Choose your player"></div>
-      <div id="opts">
-        <fieldset data-k="difficulty"><legend>Difficulty</legend><button data-v="rookie">Rookie</button><button data-v="pro">Pro</button><button data-v="legend">Legend</button></fieldset>
-        <fieldset data-k="quarter"><legend>Quarter length</legend><button data-v="60">1 min</button><button data-v="120">2 min</button><button data-v="180">3 min</button></fieldset>
-        <button id="online">Play a friend online</button><button class="go" id="start">Start game</button>
-      </div>
-    </div>
-  </section>
-  <section id="cbox" class="screen modal" hidden><div class="panel"><h2>Player code</h2><form id="cform"><label for="cin">Type your code to unlock the hidden player</label><div class="row"><input id="cin" maxlength="20" autocomplete="off" spellcheck="false"><button class="go">Unlock</button><button type="button" id="cback">Back</button></div><p id="cmsg" role="status"></p></form></div></section>
-  <section id="lobby" class="screen modal" hidden><div class="panel">
-    <h2>Play online</h2><p id="lme"></p>
-    <div id="lpick"><div><h3>Start a game</h3><p>You get a link to send to anyone. They need a computer with a keyboard, but no account.</p><button class="go" id="lhost">Create game</button></div>
-    <form id="lform"><h3>Join a game</h3><label for="lcode">Five-character code from the other player</label><div class="row"><input id="lcode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="go">Join</button></div></form></div>
-    <div id="lwait" hidden><p>Your game code</p><b id="lshow"></b><div class="row"><button class="go" id="lcopy">Copy invite link</button></div></div>
-    <p id="lmsg" role="status"></p><div class="row"><button id="lback">Back</button></div></div></section>
-  <section id="hud" hidden>
-    <div id="bug"><div class="tm t0"><span></span><b id="s0">0</b></div><div class="mid"><strong id="clk">1:00</strong><small id="qtr">Q1</small></div><div class="tm t1"><b id="s1">0</b><span></span></div><div id="sc">24</div></div>
-    <div id="me"><b id="mename"></b><div class="bar"><i id="stam"></i></div><small id="hint"></small></div>
-    <div id="call" aria-live="polite"></div><div id="count"></div>
-  </section>
-  <section id="pause" class="screen modal" hidden><div class="panel"><h2 id="ptitle">Paused</h2><div class="keys"></div><div class="row"><button class="go" id="resume">Resume</button><button class="full">Full screen</button><button id="mute">Sound: on</button><button id="quit">Quit to team select</button></div></div></section>
-  <section id="over" class="screen modal" hidden><div class="panel"><h2 id="res"></h2><p id="ressub"></p><div class="tw"><table id="box"></table></div><div class="row"><button class="go" id="again">Play again</button><button id="change">Change team or player</button></div></div></section>
+  <figure class="court"><canvas id="live" role="img" aria-label="A live game of Rimlight, played by the computer"></canvas><figcaption><b id="lscore"></b><span>A real game, happening now. The computer is playing both sides.</span></figcaption></figure>
+  <section id="players"><h2>Eight players, eight ways to score</h2><div class="squad" id="squad"></div></section>
+  <section id="teams"><div class="wrap"><h2>Thirty teams to play for</h2><p>Each one has its own jersey and lifts one skill for your whole squad.</p></div><div class="wall" id="wall"></div></section>
+  <section id="controls"><h2>Learn it in a minute</h2>
+    <dl class="keys">
+      <div class="big"><dt><kbd>E</kbd></dt><dd><b>Shoot</b>Hold it, then let go in the green. Close to the rim, you lay it up or dunk. On defense, it blocks.</dd></div>
+      <div><dt class="wasd"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd><b>Move</b>Hold Shift to sprint.</dd></div>
+      <div><dt><kbd>R</kbd></dt><dd><b>Pass</b>On defense, it steals.</dd></div>
+      <div><dt><kbd class="space">Space</kbd></dt><dd><b>Crossover</b>On defense, it switches player.</dd></div>
+    </dl></section>
+  <section id="friend"><div><h2>Play a friend online</h2><p>You each run your own team of three, live, from your own computers.</p><a class="btn" href="/play/">Start a game</a></div>
+    <ol><li><b>Create a game.</b> Press Play, then choose Play a friend online.</li><li><b>Send the link.</b> Your friend opens it on their computer. No account needed.</li><li><b>Tip off.</b> The game starts as soon as they join. Keep your tab open while you play.</li></ol></section>
 </main>
-<script type="module" src="/src/main.js"></script>
+<footer><a class="logo" href="/play/">Play Rimlight</a><p>An original game with made-up players and teams. Not connected to any real league. <a href="https://github.com/cartercstary-web/rimlight">See the code</a></p></footer>
+<script type="module" src="/src/site.js"></script>
 </body>
 </html>

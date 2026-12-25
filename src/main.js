@@ -143,7 +143,7 @@ function openLobby(msg = '') {
 let joinCode = cleanCode(new URLSearchParams(location.search).get('join'));
 $('online').onclick = () => openLobby(); $('lhost').onclick = () => connect('host'); $('lback').onclick = () => { leave(); $('lobby').hidden = true; };
 $('lform').onsubmit = (e) => { e.preventDefault(); const c = cleanCode($('lcode').value); if (c.length !== 5) { $('lmsg').textContent = 'The code has five letters and numbers.'; return; } joinCode = c; connect('join', c); };
-$('lcopy').onclick = async () => { const u = `${location.origin}/?join=${$('lshow').textContent}`; try { await navigator.clipboard.writeText(u); $('lcopy').textContent = 'Link copied'; } catch { $('lmsg').textContent = `Send this link: ${u}`; } };
+$('lcopy').onclick = async () => { const u = `${location.origin}/play/?join=${$('lshow').textContent}`; try { await navigator.clipboard.writeText(u); $('lcopy').textContent = 'Link copied'; } catch { $('lmsg').textContent = `Send this link: ${u}`; } };
 addEventListener('pagehide', () => net?.close());
 function pause() { if (mode !== 'play') return; if (net) { iPaused = true; net.send({ k: 'pause' }); } setMode('pause'); }
 function resume() { if (mode !== 'pause' || (net && !iPaused)) return; if (net) net.send({ k: 'resume' }); setMode('play'); }
