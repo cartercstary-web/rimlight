@@ -12,7 +12,7 @@
 <main id="ui">
   <section id="title" class="screen">
     <h1>Rimlight</h1>
-    <div class="under"><p>Three-on-three basketball on eight maps. Pick your team, pick your player, call your shot.</p><div class="row"><button class="go" id="play">Play</button><button class="full">Full screen</button><button id="code">Enter player code</button></div></div>
+    <div class="under"><p>Three-on-three basketball on eight maps. Pick your team, pick your player, call your shot.</p><div class="row"><button class="go" id="play">Play</button><button class="full">Full screen</button><button id="code">Enter player code</button><button id="acct" hidden>Sign up or log in</button></div></div>
   </section>
   <section id="select" class="screen" hidden>
     <div id="who"><div id="card"></div><button id="shopgo"><span>Skins</span><b class="coins"></b></button></div><div id="mid"><div id="stage"></div><fieldset id="maps" data-k="map"><legend>Map</legend><button data-v="rooftop">Rooftop</button><button data-v="beach">Beach</button><button data-v="gym">Gym</button><button data-v="snow">Snow</button><button data-v="space">Space</button><button data-v="volcano">Volcano</button><button data-v="arena">Arena</button><button data-v="canyon">Canyon</button></fieldset></div>
@@ -45,6 +45,9 @@
   </section>
   <section id="season" class="screen modal" hidden><div class="panel"><h2 id="sntitle">Season</h2><p id="snlead"></p><div id="snbox"><div class="tw"><table id="sntable"></table></div><div id="sncup"></div></div><div class="row"><button class="go" id="sngo"></button><button id="snnew">Start over</button><button id="snback">Back</button></div></div></section>
   <section id="cbox" class="screen modal" hidden><div class="panel"><h2>Player code</h2><form id="cform"><label for="cin">Type your code to unlock the hidden player</label><div class="row"><input id="cin" maxlength="20" autocomplete="off" spellcheck="false"><button class="go">Unlock</button><button type="button" id="cback">Back</button></div><p id="cmsg" role="status"></p></form></div></section>
+  <section id="abox" class="screen modal" hidden><div class="panel"><h2 id="ahead">Sign up</h2>
+    <form id="aform"><p id="anote">An account keeps your coins, skins, players and season on every device. No email needed. Pick a username that isn't your real name, and write your password down, because it can't be reset.</p><div class="fields"><label>Username<input id="aname" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>Password<input id="apass" type="password" maxlength="100" required></label></div><div class="row"><button class="go" id="ago">Sign up</button><button type="button" id="aflip">I have an account</button><button type="button" id="aback">Back</button></div></form>
+    <div id="ain" hidden><p>You're logged in. Your progress saves by itself.</p><div class="row"><button class="go" id="aclose">Back to the game</button><button id="aout">Log out</button><button id="adel">Delete account</button></div><form id="agone" hidden><div class="fields"><label>Type your password to delete this account and its progress for good<input id="agpass" type="password" maxlength="100" autocomplete="current-password" required></label></div><div class="row"><button>Delete for good</button></div></form></div><p id="amsg" role="status"></p></div></section>
   <section id="lobby" class="screen modal" hidden><div class="panel">
     <h2 id="ltitle">Play online</h2><p id="lme"></p>
     <div id="lpick"><div><h3>Start a game</h3><p>You get a link to send to anyone. They can play on a computer or a phone, with no account. You both play on the map you picked.</p><button class="go" id="lhost">Create game</button></div>

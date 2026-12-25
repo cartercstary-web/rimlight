@@ -1,3 +1,4 @@
+import * as cloud from './cloud.js';
 import '@fontsource/big-shoulders-display/latin-800.css'; import '@fontsource/big-shoulders-display/latin-900.css';
 import '@fontsource/barlow/latin-500.css'; import '@fontsource/barlow/latin-600.css'; import '@fontsource/barlow/latin-700.css';
 import './style.css';
@@ -192,7 +193,7 @@ $('sbuy').onclick = () => { // buying puts it straight on
   wear(purse, opt.pick, k.id); savePurse(); had ? sfx.ui() : sfx.perfect(); if (show) show.cheer = 1.4; renderShop(had ? '' : `You bought ${k.name}. It works on every player you pick.`);
 };
 async function unlock(code) {
-  if (unlocked) return true; if (!(await checkCode(code))) return false;
+  if (unlocked) return true; if (!cloud.who?.admin && !(await checkCode(code))) return false;
   unlocked = true; readPurse(); savePurse(); $('snote').textContent = 'Your code unlocked everything.'; $('locktile')?.remove(); $('code').hidden = true; portraits([ADMIN]); $('roster').classList.add('nine'); return true;
 }
 const stored = () => { try { return localStorage.getItem('rimlight-code'); } catch { return null; } };
@@ -200,7 +201,7 @@ const openCode = () => { $('cbox').hidden = false; $('cmsg').textContent = ''; $
 $('code').onclick = openCode; $('cback').onclick = closeCode;
 if (!unlocked) { const b = document.createElement('button'), i = document.createElement('b'); b.id = 'locktile'; i.textContent = '?'; b.append(i, 'Code'); b.setAttribute('aria-label', 'Enter code'); b.onclick = openCode; $('roster').append(b); $('roster').classList.add('nine'); } else $('code').hidden = true;
 // Checking a saved code takes a moment, so it never holds up the page.
-if (stored()) { const first = opt.pick; $('code').hidden = true; unlock(stored()).then((ok) => { if (!ok) { $('code').hidden = false; return; } if (saved.pick === 'admin' && opt.pick === first && mode !== 'play') opt.pick = 'admin'; if (mode === 'select') renderCard(); }); }
+if (stored() || cloud.who?.admin) { const first = opt.pick; $('code').hidden = true; unlock(stored()).then((ok) => { if (!ok) { $('code').hidden = false; return; } if (saved.pick === 'admin' && opt.pick === first && mode !== 'play') opt.pick = 'admin'; if (mode === 'select') renderCard(); }); }
 $('cform').onsubmit = async (e) => {
   e.preventDefault(); $('cmsg').textContent = 'Checking.';
   if (await unlock($('cin').value)) { try { localStorage.setItem('rimlight-code', $('cin').value); } catch { /* storage blocked */ } $('cin').value = ''; opt.pick = 'admin'; save(); closeCode(); initAudio(); toSelect(); } else $('cmsg').textContent = 'That code is not right.';
@@ -212,6 +213,18 @@ document.querySelectorAll('fieldset button').forEach((b) => (b.onclick = () => {
 if (myOwn) portraits([byId('me')], $('mine').querySelector('canvas'));
 const toSelect = () => { leave(); newSim(true); setMode('select'); renderCard(); };
 const startGame = (watch = false) => { initAudio(); setMap(opt.map); newSim(false, null, watch); $('again').textContent = watch ? 'Watch another' : 'Play again'; $('again').disabled = false; setMode('play'); camX = 0; };
+// ---- Accounts: optional, and hidden until the online storage is there ----
+let join = true; const closeAcct = () => { $('abox').hidden = true; $('acct').focus(); };
+function showAcct(up = true) { const u = cloud.who, on = u && !lapsed; join = up && !u; $('abox').hidden = false; $('amsg').textContent = ''; $('apass').value = ''; $('aform').hidden = !!on; $('ain').hidden = !on;
+  $('ahead').textContent = on ? u.name : join ? 'Sign up' : 'Log in'; $('ago').textContent = join ? 'Sign up' : 'Log in'; $('aflip').textContent = join ? 'I have an account' : 'Make an account'; $('apass').autocomplete = join ? 'new-password' : 'current-password'; $('anote').hidden = !join; $('agone').hidden = true; $('agpass').value = ''; if (!on) { if (u) $('aname').value = u.name; $(u ? 'apass' : 'aname').focus(); } }
+let lapsed = false; const label = () => { $('acct').textContent = cloud.who && !lapsed ? cloud.who.name : cloud.who ? 'Log in' : 'Sign up or log in'; };
+$('acct').onclick = () => { sfx.ui(); showAcct(); }; $('aflip').onclick = () => showAcct(!join); $('aback').onclick = $('aclose').onclick = closeAcct;
+const working = async (msg, fn) => { const bs = $('abox').querySelectorAll('button'); bs.forEach((b) => (b.disabled = true)); $('amsg').textContent = msg; const r = await fn(); if (r.ok) return location.reload(); bs.forEach((b) => (b.disabled = false)); $('amsg').textContent = r.msg || 'Something went wrong. Try again in a moment.'; };
+$('aform').onsubmit = (e) => { e.preventDefault(); const n = $('aname').value.trim(), p = $('apass').value; working(join ? 'Making your account.' : 'Logging in.', () => (join ? cloud.signUp(n, p) : cloud.logIn(n, p))); };
+$('aout').onclick = () => working('Saving, then logging out.', cloud.logOut); $('adel').onclick = () => { $('agone').hidden = false; $('agpass').focus(); }; $('agone').onsubmit = (e) => { e.preventDefault(); working('Deleting your account.', () => cloud.erase($('agpass').value)); };
+const between = () => (mode === 'title' || mode === 'select') && !net && $('abox').hidden && $('lobby').hidden && $('cbox').hidden, sync = async () => { if (cloud.who && !lapsed) { if (between() && cloud.settle()) return location.reload(); await cloud.push(); } };
+cloud.ready().then(async (ok) => { if (!ok) return; $('acct').hidden = false; label(); if (cloud.who) { lapsed = (await cloud.pull()) === 'out'; label(); sync(); } setInterval(sync, 5000); addEventListener('visibilitychange', () => { if (document.hidden && !lapsed) cloud.push(true); }); });
+if (!/firefox/i.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {}); // asks the browser not to clear saved progress
 $('play').onclick = () => { initAudio(); sfx.ui(); toSelect(); };
 $('start').onclick = () => { if (opt.foe === 'bot') startGame(); else if (opt.foe === 'watch') startGame(true); else if (opt.foe === 'season') openSeason(); else if (opt.foe === 'friend') openLobby(); else findPlayer(!opt.met); }; $('again').onclick = () => { if (seasonGame) openSeason(); else if (!net) startGame(watching); else if (net.role === 'host') hostStart(); else { net.send({ k: 'again' }); $('again').textContent = 'Asking for a rematch'; $('again').disabled = true; } }; $('change').onclick = $('quit').onclick = toSelect; $('resume').onclick = () => resume();
 const mute = () => { setMuted(!isMuted()); $('mute').textContent = `Sound: ${isMuted() ? 'off' : 'on'}`; }; $('mute').onclick = mute;
@@ -321,7 +334,7 @@ addEventListener('keydown', (e) => {
   if (e.metaKey || (e.ctrlKey && (mode !== 'play' || e.code === 'KeyR'))) return;
   if (e.code === 'KeyM' && !e.repeat && e.target.tagName !== 'INPUT') mute(); if (e.target.tagName === 'INPUT' && e.code !== 'Escape') return;
   if (mode === 'replay') { const go = /^(Escape|Space|Enter|KeyP)$/.test(e.code); if (go || /^(Key[WASDER]|Arrow|Shift)/.test(e.code)) e.preventDefault(); if (e.repeat) return; if (go) /^(Escape|KeyP)$/.test(e.code) ? endReplay() : nextClip(); else if (e.code === 'KeyF' && !e.ctrlKey) toggleFull(); else down.add(e.code); return; }
-  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (mode === 'play') pause(); else if (mode === 'shop') leaveShop(); else if (mode === 'maker') leaveMaker(); else if (mode === 'season') toSelect(); else if (mode === 'pause') resume(); else if (!$('cbox').hidden) closeCode(); else if (!$('lobby').hidden) $('lback').click(); return; }
+  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (mode === 'play') pause(); else if (mode === 'shop') leaveShop(); else if (mode === 'maker') leaveMaker(); else if (mode === 'season') toSelect(); else if (mode === 'pause') resume(); else if (!$('cbox').hidden) closeCode(); else if (!$('abox').hidden) closeAcct(); else if (!$('lobby').hidden) $('lback').click(); return; }
   if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey) toggleFull();
   if (mode !== 'play') return;
   if (/^(Key[WASDER]|Space|Arrow|Shift)/.test(e.code)) e.preventDefault();
