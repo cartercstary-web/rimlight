@@ -164,3 +164,6 @@ html,body{touch-action:manipulation;-webkit-touch-callout:none;overscroll-behavi
 @keyframes boss{to{color:#fff;text-shadow:0 0 3px #141826,0 0 9px #ffd25e,0 0 22px #ffae2b,0 0 40px #ff8a00}}@media(prefers-reduced-motion:reduce){#boss{animation:none}}
 #acode{display:block;font:900 clamp(38px,9vw,72px)/1.1 var(--dis);letter-spacing:.05em;color:var(--gold);margin:16px 0 4px;white-space:nowrap;user-select:all;-webkit-user-select:all}
 #mdel{margin:26px 0 8px;padding-top:16px;border-top:1px solid #ffffff26}#mdel p{font-weight:600}#mdel .row{margin-top:10px}#myes{background:#c4583f}#myes:hover{background:#d96a50}#maker [hidden]{display:none}
+/* Teammates button, under Skins */
+#mateg{display:flex;justify-content:space-between;gap:10px;margin:0 24px 12px clamp(16px,4vw,60px);padding:11px 14px;font-size:15px}#mateg b{color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}#shopgo{margin-bottom:6px}#srand:disabled{opacity:.45}
+@media(max-width:820px){#mateg{margin:0 10px 6px 16px;padding:8px 12px;font-size:14px}}

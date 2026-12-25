@@ -20,7 +20,18 @@ export const SKINS = [
   { id: 'gold', name: 'Solid gold', price: 1200, blurb: 'For players who have earned it.', body: '#ffc93a', bodyMat: { roughness: 0.22, metalness: 0.5, emissive: '#8a5200', emissiveIntensity: 0.45 }, hair: '#ffe08a', shoe: '#ffd75e', shoeGlow: '#a86a00', pattern: 'pin' },
   { id: 'diamond', name: 'Diamond', price: 2000, blurb: 'The rarest look in the game.', body: '#dff6ff', bodyMat: { roughness: 0.04, metalness: 0.65, emissive: '#6fc8ff', emissiveIntensity: 0.35 }, hair: '#ffffff', hairGlow: '#9fe0ff', shoe: '#ffffff', shoeGlow: '#7fd4ff', eyes: '#4ad0ff', pattern: 'shards' },
   { id: 'champ', name: 'Champion', price: 0, prize: true, blurb: 'Only for players who have won a season.', pattern: 'champ', hair: '#ffd75e', hairGlow: '#a86a00', shoe: '#ffd75e', shoeGlow: '#c98500' },
-];
+  { id: 'waves', name: 'Waves', price: 180, blurb: 'Rolls in, and keeps on coming.', pattern: 'waves', shoe: '#4ac8e8' },
+  { id: 'pixel', name: 'Pixels', price: 220, blurb: 'Straight out of an old arcade.', pattern: 'pixel', shoe: '#7dff8a', shoeGlow: '#28c840' },
+  { id: 'tiger', name: 'Tiger', price: 450, blurb: 'Stripes, ears and very sharp cuts.', body: '#f08a2c', hair: '#2a1408', shoe: '#2a1408', eyes: '#d8ff4a', extra: 'ears', pattern: 'tiger' },
+  { id: 'ninja', name: 'Ninja', price: 600, blurb: 'Nobody saw that steal.', hair: '#14151c', shoe: '#14151c', extra: 'mask', pattern: 'pin' },
+  { id: 'bones', name: 'Skeleton', price: 650, blurb: 'All bones, no brakes.', body: '#f2ecd8', bodyMat: { roughness: 0.6 }, hair: '#d8d0b8', shoe: '#23242c', eyes: '#7dffea', pattern: 'bones' },
+  { id: 'hero', name: 'Superhero', price: 750, blurb: 'Cape on. Doubters off.', extra: 'cape', pattern: 'star', shoe: '#ffd23a', shoeGlow: '#a87000' },
+  { id: 'unicorn', name: 'Unicorn', price: 850, blurb: 'A horn, a rainbow and a jump shot.', body: '#fff1fa', bodyMat: { roughness: 0.3 }, hair: '#ff8fe0', hairGlow: '#c23cff', shoe: '#ffe27a', eyes: '#8a5cff', extra: 'horn', pattern: 'rainbow' },
+  { id: 'wizard', name: 'Wizard', price: 950, blurb: 'Makes defenders disappear.', extra: 'wizhat', pattern: 'moons', shoe: '#8a6cff', shoeGlow: '#5a30ff' },
+  { id: 'astro', name: 'Astronaut', price: 1100, blurb: 'Zero gravity. Zero misses, on a good day.', body: '#eef2f7', bodyMat: { roughness: 0.4 }, shoe: '#ff8a3c', extra: 'helmet', pattern: 'panels' },
+  { id: 'dragon', name: 'Dragon', price: 1500, blurb: 'Horns, scales and a short temper.', body: '#2f9a63', bodyMat: { roughness: 0.3, metalness: 0.2 }, hair: '#12402a', shoe: '#ffb02e', shoeGlow: '#ff6a00', eyes: '#ffd23a', extra: 'horns', pattern: 'scales' },
+  { id: 'phoenix', name: 'Phoenix', price: 1800, blurb: 'Burns bright, comes back, and has wings.', body: '#ff9a4a', bodyMat: { roughness: 0.4, emissive: '#ff3a00', emissiveIntensity: 0.3 }, hair: '#ffe27a', hairGlow: '#ff8a00', shoe: '#ffd23a', shoeGlow: '#ff5a00', eyes: '#fff3b0', extra: 'wings', pattern: 'flame' },
+].sort((a, b) => !!a.prize - !!b.prize || a.price - b.price);
 import { STARS } from './roster.js';
 import { activeGoals } from './goals.js';
 export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];

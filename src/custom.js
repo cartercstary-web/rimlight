@@ -1,9 +1,9 @@
 // Make your own player. Everything is checked here, because looks also arrive from the other person in online games.
 export const TONES = ['#f3d3b8', '#e7b998', '#d59d78', '#b97a52', '#8d5a3b', '#6b4029', '#4a2d1f', '#38221a'];
-export const HAIRS = ['fade', 'curls', 'afro', 'braid', 'long', 'bun', 'mohawk', 'bald'];
+export const HAIRS = ['fade', 'curls', 'afro', 'braid', 'long', 'bun', 'mohawk', 'bald', 'spikes', 'flattop', 'pony', 'buns'];
 export const HAIR_COLORS = ['#17110f', '#4b2c1a', '#a8482a', '#d9a441', '#e9eef5', '#e0483e', '#3a7bff', '#7a3cff', '#ff6fb5', '#38c172'];
 export const SHOES = ['#ffffff', '#23262f', '#ff5a3c', '#ffc53d', '#38b6a6', '#6c8cff', '#c03cff', '#b7ff3c'];
-export const EXTRAS = ['none', 'headband', 'sleeve', 'knee', 'beard'];
+export const EXTRAS = ['none', 'headband', 'sleeve', 'knee', 'beard', 'goggles'];
 export const HEIGHTS = [1.8, 1.9, 2, 2.1, 2.2], BUILDS = [0.92, 1.02, 1.16];
 export const STATS = ['three', 'mid', 'fin', 'spd', 'hnd', 'def', 'reb'];
 export const MIN = 40, MAX = 95, STEP = 5, BUDGET = 560; // about the same total as the best starting players

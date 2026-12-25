@@ -14,7 +14,7 @@ export const DIFF = {
   legend: { speed: 1.02, lag: 0.12, contest: 0.92, steal: 1.1, aim: 1.25 },
 };
 
-// Your computer teammates in solo games: top skills, quick feet and quick thinking.
+// The owner's computer teammates in solo games: top skills, quick feet and quick thinking.
 export const ELITE = { speed: 1.12, lag: 0.03, contest: 1.6, steal: 3, aim: 1.6 };
 const starred = (d) => ({ ...d, r: Object.fromEntries(Object.keys(d.r).map((k) => [k, Math.max(99, d.r[k])])) });
 
@@ -24,7 +24,6 @@ export class Sim {
     this.diff = [demo ? DIFF.pro : DIFF.pro, DIFF[difficulty]];
     this.players = [];
     [home, away].forEach((ids, team) => ids.forEach((id, idx) => this.players.push(this.makePlayer(this.elite && !team && idx ? starred(boosted(byId(id), boosts[team])) : boosted(byId(id), boosts[team]), team, idx))));
-    this.sure = [0, 1].map((t) => this.players.some((p) => p.team === t && p.d.neverMiss)); // Admin's whole team never misses
     this.score = [0, 0]; this.q = 1; this.clock = quarter; this.shotClock = 24;
     this.events = []; this.time = 0; this.poss = 0; this.byQ = [[], []];
     this.ball = { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, state: 'loose', holder: null, noGrab: 0, spin: 0 };
@@ -66,7 +65,7 @@ export class Sim {
     this.ball.pass = null;
     this.gain(this.players[first * 3], 'tip');
   }
-  setUser(p) { if (this.users[p.team]) this.users[p.team] = p; }
+  setUser(p) { if (this.users[p.team]) this.users[p.team] = this.elite && !p.team ? this.players[0] : p; } // solo: you stay on the player you picked
   gain(p, how) {
     const b = this.ball, turned = p.team !== this.poss;
     b.state = 'held'; b.holder = p; b.pass = null; b.shot = null; b.lastTouch = p.team;
@@ -101,7 +100,7 @@ export class Sim {
     return b * (1 - 0.55 * c);
   }
   window(p) {
-    if (p.d.allGreen || this.sure[p.team]) return 1; // the whole meter is green
+    if (p.d.allGreen || p.d.neverMiss) return 1; // the whole meter is green
     const r = this.isThree(p) ? p.d.r.three : p.d.r.mid;
     return 0.026 + 0.00038 * r + (p.streak >= 3 ? 0.02 : 0);
   }
@@ -134,12 +133,12 @@ export class Sim {
   releaseJumper(p, at = p.t) {
     const err = at - IDEAL, w = this.window(p), c = this.contest(p);
     let grade, k = this.makeProb(p, c);
-    if (p.tap && !p.d.allGreen && !this.sure[p.team]) { grade = 'ok'; }
+    if (p.tap && !p.d.allGreen && !p.d.neverMiss) { grade = 'ok'; }
     else if (Math.abs(err) <= w) { grade = 'perfect'; k = Math.min(0.98, k + 0.52 * (1 - 0.7 * c)); if (this.hoopDist(p) > 9) k *= 0.55; }
     else if (Math.abs(err) <= w * 2.4) { grade = 'good'; k *= 1.22; }
     else { grade = err < 0 ? 'early' : 'late'; k *= 0.45; }
     p.released = true; p.rel = p.t; p.grade = grade;
-    const make = this.rng() < k || this.sure[p.team], hx = this.hoopX(p.team), d = this.hoopDist(p), T = 0.76 + d * 0.056;
+    const make = this.rng() < k || p.d.neverMiss, hx = this.hoopX(p.team), d = this.hoopDist(p), T = 0.76 + d * 0.056;
     const a = Math.atan2(-p.z, hx - p.x);
     let ox = 0, oz = 0;
     if (make) { ox = (this.rng() - 0.5) * 0.1; oz = (this.rng() - 0.5) * 0.1; }
@@ -151,7 +150,7 @@ export class Sim {
     this.emit('shot', { p, grade, contest: c, user: this.isUser(p) });
   }
   finishLayup(p) {
-    const c = Math.max(p.fc, this.contest(p)), make = this.rng() < (0.72 + 0.0026 * p.d.r.fin) * (1 - 0.5 * c) || this.sure[p.team];
+    const c = Math.max(p.fc, this.contest(p)), make = this.rng() < (0.72 + 0.0026 * p.d.r.fin) * (1 - 0.5 * c) || p.d.neverMiss;
     const hx = this.hoopX(p.team), a = this.rng() * 6.28, m = make ? 0.03 : 0.26 + this.rng() * 0.08;
     p.shotThree = false; p.released = true;
     this.launch(p, make, 0.62, hx + Math.cos(a) * m, Math.sin(a) * m);
@@ -249,6 +248,7 @@ export class Sim {
   // ---------- movement ----------
   move(p, mx, mz, sprint, dt, scale = 1) {
     const l = hyp(mx, mz); if (l > 1) { mx /= l; mz /= l; }
+    if (p.d.endless) p.stamina = 1; // Admin never gets tired
     const canRun = sprint && p.stamina > 0.03 && l > 0.1;
     if (canRun) p.stamina = Math.max(0, p.stamina - dt * 0.17); else p.stamina = Math.min(1, p.stamina + dt * (l > 0.1 ? 0.09 : 0.2));
     let sp = (3.5 + 0.018 * p.d.r.spd) * (canRun ? 1.36 : 1) * scale * (this.ball.holder === p ? 0.94 : 1);
@@ -283,6 +283,7 @@ export class Sim {
     const a = p.ai, d = this.hoopDist(p), hx = this.hoopX(p.team), D = this.skill(p);
     if (p.state !== 'move') return this.move(p, 0, 0, false, dt);
     a.t -= dt; a.modeT -= dt;
+    if (D === ELITE) return this.feed(p, dt);
     if (this.phase === 'live' && a.t <= 0) {
       a.t = 0.24;
       const c = this.contest(p), pr = this.makeProb(p, c), ev = pr * (this.isThree(p) ? 3 : 2), sc = Math.min(this.shotClock, this.clock + 0.5);
@@ -312,6 +313,20 @@ export class Sim {
       return this.move(p, mx, mz, true, dt, D.speed);
     }
     this.go(p, a.tx, a.tz, false, dt, D.speed * 0.8);
+  }
+  // A teammate with the ball gives it to you as soon as nobody is in the way, and moves for a better angle until then.
+  feed(p, dt) {
+    const a = p.ai, u = this.user, hx = this.hoopX(p.team), sc = Math.min(this.shotClock, this.clock + 0.4); p.stamina = Math.max(p.stamina, 0.6);
+    if (this.phase === 'live' && a.t <= 0) {
+      a.t = 0.08; const far = hyp(u.x - p.x, u.z - p.z);
+      if (sc < 1.6 && this.hoopDist(p) < 11) { this.startShot(p); return; }
+      if (u.state !== 'stun' && (far < 1 || !this.laneBlocked(p, u.x + u.vx * 0.3, u.z + u.vz * 0.3, sc < 5 ? 0.45 : 0.72))) { this.doPass(p, u); return; }
+      if (a.modeT <= 0) { // the open floor nearest to a clear pass
+        let best = 1e9; a.modeT = 0.3;
+        for (let i = 0; i < 12; i++) { const an = i * Math.PI / 6, x = clamp(p.x + Math.sin(an) * 2.2, -HL + 0.8, HL - 0.8), z = clamp(p.z + Math.cos(an) * 2.2, -HW + 0.8, HW - 0.8), near = Math.min(...this.foes(p).map((o) => hyp(o.x - x, o.z - z))), v = this.laneBlocked({ x, z, team: p.team }, u.x, u.z, 0.8) * 4 - Math.min(2.5, near) * 1.5 + hyp(x - hx, z) * 0.12; if (v < best) { best = v; a.tx = x; a.tz = z; } }
+      }
+    }
+    this.go(p, a.modeT > 0 ? a.tx : p.x, a.modeT > 0 ? a.tz : p.z, true, dt, ELITE.speed);
   }
   aiOffBall(p, dt) {
     const a = p.ai, D = this.skill(p), bp = this.ball.pass;
@@ -417,11 +432,12 @@ export class Sim {
         else if (i.cross) this.crossover(p);
         else if (i.pass) this.doPass(p, this.passTarget(p, i.mx, i.mz));
       } else if (!(b.pass && b.pass.to === p)) {
-        if (i.shoot) this.jump(p);
+        const mine = this.elite && this.poss === p.team && b.holder; // a teammate has it: hold shoot early to catch and shoot
+        if (i.shoot && !mine) this.jump(p);
         if (i.pass && this.poss !== p.team) this.trySteal(p);
-        if (i.swap || i.cross) {
+        if ((i.swap || i.cross) && !mine) {
           const n = this.mates(p).sort((x, y) => hyp(x.x - b.x, x.z - b.z) - hyp(y.x - b.x, y.z - b.z))[0];
-          if (n) { this.setUser(n); return; }
+          if (n) { this.users[p.team] = n; return; }
         }
       }
     }
@@ -496,7 +512,7 @@ export class Sim {
       for (const o of this.foes(ps.from)) {
         if (ps.tried.has(o) || o.state === 'stun' || hyp(o.x - b.x, o.z - b.z) > 0.7 || b.y > o.d.h * 1.2 + o.y) continue;
         ps.tried.add(o);
-        if (this.rng() < 0.16 + 0.0045 * o.d.r.def) { o.stats.stl++; this.emit('steal', { p: o, on: ps.from }); this.gain(o, 'steal'); return; }
+        if (this.rng() < (0.16 + 0.0045 * o.d.r.def) * (this.elite && ps.from.team === 0 && ps.from !== this.user ? 0.25 : 1)) { o.stats.stl++; this.emit('steal', { p: o, on: ps.from }); this.gain(o, 'steal'); return; }
       }
       if (hyp(ps.to.x - b.x, ps.to.z - b.z) < 0.6 && ps.t > 0.08) { if (ps.to.state !== 'move') { ps.to.state = 'move'; ps.to.y = 0; } this.emit('catch', {}); this.gain(ps.to, 'pass'); return; }
       if (ps.t > ps.T + 0.35) { b.state = 'loose'; b.pass = null; }

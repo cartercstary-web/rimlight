@@ -57,7 +57,7 @@ export const rivals = (t) => TEAMS.filter((x) => x !== t && colorGap(t, x) > 130
 export const teamById = (id) => TEAMS.find((t) => t.id === id);
 export const boosted = (d, stat) => (stat ? { ...d, r: { ...d.r, [stat]: Math.min(99, d.r[stat] + 6) } } : d);
 /** Locked player: kept out of ROSTER so he never appears in the normal list or in random squads. */
-export const ADMIN = { id: 'admin', name: 'Admin', tag: 'Top Dog', role: 'Locked player', num: 1, h: 2.06, build: 1.08, skin: '#a06a45', hair: 'crown', hairColor: '#17110f', shoe: '#ffd24a', extra: 'sleeve', allGreen: true, neverMiss: true, noBlock: true, worth: 50, // his whole team never misses; his own shots cannot be blocked and count as 50
+export const ADMIN = { id: 'admin', name: 'Admin', tag: 'Top Dog', role: 'Locked player', num: 1, h: 2.06, build: 1.08, skin: '#a06a45', hair: 'crown', hairColor: '#17110f', shoe: '#ffd24a', extra: 'sleeve', allGreen: true, neverMiss: true, noBlock: true, endless: true, worth: 50, // he never misses or tires; his shots cannot be blocked and count as 50. His teammates play by the normal rules
   r: { three: 99, mid: 99, fin: 99, spd: 99, hnd: 99, def: 99, reb: 99 }, blurb: 'The best at everything. Only plays for the person with the code.' };
 // Star players are unlocked with coins earned by playing. All made up, like everyone else here.
 export const STARS = [
@@ -85,7 +85,31 @@ export const STARS = [
     r: { three: 64, mid: 80, fin: 99, spd: 72, hnd: 66, def: 98, reb: 99 }, price: 2600, blurb: 'Blocks out the lights.' },
   { id: 'ace', name: 'Ace Merriweather', tag: 'Main Event', role: 'Superstar', num: 1, h: 2, build: 1.03, skin: '#7a4a30', hair: 'curls', hairColor: '#2a1a12', shoe: '#ffcf3a', extra: 'headband',
     r: { three: 95, mid: 96, fin: 96, spd: 95, hnd: 95, def: 93, reb: 86 }, price: 3500, blurb: 'The one everybody saves up for.' },
-];
+  { id: 'pip', name: 'Pip Sorrel', tag: 'Pocket Rocket', role: 'Tiny guard', num: 4, h: 1.68, build: 0.88, skin: '#f0c8a8', hair: 'buns', hairColor: '#c2562f', shoe: '#ff8fd0', extra: 'headband',
+    r: { three: 79, mid: 80, fin: 72, spd: 94, hnd: 93, def: 62, reb: 34 }, price: 200, blurb: 'The smallest player here, and the hardest to catch.' },
+  { id: 'gus', name: 'Gus Underhill', tag: 'Old Reliable', role: 'Old-school big', num: 52, h: 2.12, build: 1.16, skin: '#e2b48f', hair: 'flattop', hairColor: '#8c8f98', shoe: '#2f6b4f', extra: 'goggles',
+    r: { three: 48, mid: 78, fin: 88, spd: 58, hnd: 54, def: 84, reb: 93 }, price: 300, blurb: 'Goggles on, elbows out, never in a hurry.' },
+  { id: 'marlo', name: 'Marlo Finchley', tag: 'Night Shift', role: 'Bench scorer', num: 21, h: 1.94, build: 0.98, skin: '#7a4c32', hair: 'spikes', hairColor: '#e8e2d0', shoe: '#ff6a3d', extra: 'sleeve',
+    r: { three: 85, mid: 88, fin: 82, spd: 85, hnd: 84, def: 68, reb: 52 }, price: 700, blurb: 'Comes in cold and leaves on fire.' },
+  { id: 'indra', name: 'Indra Vasque', tag: 'Tripwire', role: 'Ball thief', num: 6, h: 1.85, build: 0.94, skin: '#a86c46', hair: 'pony', hairColor: '#15100e', shoe: '#ffd23a', extra: 'knee',
+    r: { three: 76, mid: 80, fin: 80, spd: 93, hnd: 86, def: 95, reb: 50 }, price: 1000, blurb: 'Keep your eye on the ball. She already has.' },
+  { id: 'zeke', name: 'Zeke Tumbler', tag: 'Trampoline', role: 'Show-off dunker', num: 33, h: 1.96, build: 1.02, skin: '#5b3825', hair: 'spikes', hairColor: '#38c172', shoe: '#7dff5a', extra: 'headband',
+    r: { three: 72, mid: 78, fin: 97, spd: 94, hnd: 86, def: 76, reb: 72 }, price: 1100, blurb: 'Every layup is a missed chance to dunk.' },
+  { id: 'freya', name: 'Freya Stormont', tag: 'Thunderhead', role: 'Power wing', num: 17, h: 2.03, build: 1.12, skin: '#f3d3b8', hair: 'pony', hairColor: '#f0dc9a', shoe: '#4a7dff',
+    r: { three: 78, mid: 84, fin: 94, spd: 86, hnd: 78, def: 92, reb: 90 }, price: 1600, blurb: 'You hear her coming. It does not help.' },
+  { id: 'rocco', name: 'Rocco Bellweather', tag: 'Deep Freeze', role: 'Tall shooter', num: 40, h: 2.11, build: 1.05, skin: '#d59d78', hair: 'curls', hairColor: '#20140f', shoe: '#9fe8ff', extra: 'goggles',
+    r: { three: 97, mid: 92, fin: 82, spd: 74, hnd: 70, def: 80, reb: 84 }, price: 2000, blurb: 'Too tall to block, too good to leave alone.' },
+  { id: 'imani', name: 'Imani Brightwater', tag: 'Conductor', role: 'Floor general', num: 8, h: 1.87, build: 0.95, skin: '#4a2d1f', hair: 'buns', hairColor: '#1a1210', shoe: '#ffb84a', extra: 'sleeve',
+    r: { three: 90, mid: 93, fin: 87, spd: 94, hnd: 98, def: 86, reb: 60 }, price: 2400, blurb: 'Sees the play before anyone runs it.' },
+  { id: 'dash', name: 'Dash Kettering', tag: 'Redline', role: 'Two-way guard', num: 19, h: 1.92, build: 0.99, skin: '#8d5a3b', hair: 'flattop', hairColor: '#14100e', shoe: '#ff3b3b', extra: 'knee',
+    r: { three: 88, mid: 90, fin: 94, spd: 98, hnd: 94, def: 95, reb: 66 }, price: 2800, blurb: 'Fast going forward. Faster getting back.' },
+  { id: 'celeste', name: 'Celeste Moonray', tag: 'High Tide', role: 'Do-it-all star', num: 28, h: 1.98, build: 1.0, skin: '#6b4029', hair: 'long', hairColor: '#b9a4ff', shoe: '#c9b6ff', extra: 'headband',
+    r: { three: 96, mid: 97, fin: 93, spd: 93, hnd: 95, def: 90, reb: 82 }, price: 4000, blurb: 'Does everything, and makes it look slow.' },
+  { id: 'atlas', name: 'Atlas Greerson', tag: 'World Mover', role: 'Unstoppable big', num: 77, h: 2.2, build: 1.24, skin: '#38221a', hair: 'flattop', hairColor: '#0d0a08', shoe: '#ff9d2e', extra: 'beard',
+    r: { three: 82, mid: 90, fin: 99, spd: 86, hnd: 80, def: 99, reb: 99 }, price: 4500, blurb: 'Carries the whole team and does not mind.' },
+  { id: 'zenith', name: 'Zenith Arlow', tag: 'Last Word', role: 'Legend', num: 97, h: 2.04, build: 1.05, skin: '#a06a45', hair: 'spikes', hairColor: '#ffffff', shoe: '#ffffff', extra: 'sleeve',
+    r: { three: 99, mid: 99, fin: 98, spd: 98, hnd: 98, def: 97, reb: 92 }, price: 6000, blurb: 'There is nobody left to unlock after this.' },
+].sort((a, b) => a.price - b.price);
 // Homemade players: yours is 'me'. In online games the host's is 'c0' and the guest's is 'c1'.
 const custom = new Map();
 export const setCustom = (id, d) => { d ? custom.set(id, d) : custom.delete(id); };

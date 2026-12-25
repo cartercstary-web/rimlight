@@ -32,7 +32,7 @@ console.log('Unblockable OK', JSON.stringify({ admin: c, juno: r }));
 // The ball cannot be knocked loose during the shot, though it can still be stolen off the dribble.
 const strip = (id, state) => { let n = 0; for (let k = 1; k <= 200; k++) { const s = new Sim({ home: [id, 'cole', 'dez'], away: ['rook', 'mika', 'priya'], rng: seeded(k * 77) }), [u, , , o] = s.players; s.phase = 'live'; Object.assign(u, { x: 0, z: 0, state }); Object.assign(o, { x: 0.6, z: 0, state: 'move', stealCool: 0 }); s.ball.holder = u; s.ball.x = s.ball.z = 0; s.trySteal(o); if (s.ball.holder === o) n++; } return n; };
 assert.equal(strip('admin', 'shoot'), 0); assert(strip('admin', 'move') > 0); assert(strip('juno', 'shoot') > 0);
-// Admin's teammates never miss either, on whichever side Admin plays. The other team still can.
+// Only Admin is perfect: his teammates can miss like anyone else, on whichever side he plays.
 const tally = (side) => {
   const n = [0, 0], made = [0, 0], a = ['cole', 'admin', 'dez'], b = ['rook', 'mika', 'priya'];
   for (let k = 1; k <= 260; k++) for (const team of [0, 1]) {
@@ -43,4 +43,7 @@ const tally = (side) => {
   }
   return { n, made };
 };
-for (const side of [0, 1]) { const { n, made } = tally(side); assert(n[side] > 150); assert.equal(made[side], n[side], 'every teammate shot goes in'); assert(made[1 - side] < n[1 - side] * 0.8, 'the other team can miss'); console.log('Team OK', JSON.stringify({ adminSide: side, shots: n, made })); }
+for (const side of [0, 1]) { const { n, made } = tally(side); for (const t of [0, 1]) { assert(n[t] > 120); assert(made[t] < n[t] * 0.85, 'teammates can miss'); assert(made[t] > 0); } console.log('Team OK', JSON.stringify({ adminSide: side, shots: n, made })); }
+// Admin sprints for as long as he likes. Everyone else gets tired.
+const tired = (id) => { const s = new Sim({ home: [id, 'cole', 'dez'], away: ['rook', 'mika', 'priya'] }), u = s.players[0]; for (let k = 0; k < 2400; k++) s.move(u, 1, 0, true, 1 / 120); return u.stamina; };
+assert(tired('admin') > 0.99); assert(tired('juno') < 0.1); console.log('Endless sprint OK');
