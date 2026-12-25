@@ -21,4 +21,7 @@ let n429 = 0; for (let i = 0; i < 34; i++) if ((await account({ body: { do: 'log
 assert.equal((await go({ do: 'delete', name: 'Zed_1', pass: 'nopenope1' })).status, 401); assert((await go({ do: 'delete', name: 'Zed_1', pass: 'longenough' }, '', Date.now() + 700000)).body.ok); assert((await go({ do: 'load' }, c2)).body.out);
 const m = merge({ shop: { coins: 10, owned: ['a'], stars: ['x'], wear: { p: 'a' } }, season: { titles: 2, now: null }, me: { name: 'C' } }, { shop: { coins: 50, owned: ['b'], stars: [], wear: { p: 'b' } }, season: { titles: 1, now: { r: 1 } } });
 assert.deepEqual([m.shop.coins, m.shop.owned, m.shop.stars, m.shop.wear.p, m.season.titles, m.season.now.r, m.me.name], [50, ['a', 'b'], ['x'], 'b', 2, 1, 'C']); assert.deepEqual(merge(null, null), {});
+// One username, one person: even when several sign up at the same moment, in any mix of capitals.
+const rush = await Promise.all(['Same_Name', 'same_name', 'SAME_NAME', 'Same_name', 'sAME_nAME'].map((name) => go({ do: 'signup', name, pass: 'longenough' }))); assert.equal(rush.filter((q) => q.body.ok).length, 1); assert.equal(rush.filter((q) => q.status === 409).length, 4);
+assert.equal((await go({ do: 'signup', name: 'Somebody', pass: 'longenough', data: { shop: { coins: 100 } } })).body.admin, 0, 'an ordinary username gets nothing extra');
 console.log('accounts ok');
