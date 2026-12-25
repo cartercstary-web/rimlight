@@ -37,7 +37,7 @@ function courtTexture() {
     g.fillStyle = COL.ink; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.font = '900 1.25px "Big Shoulders Display"'; g.fillText('RL', 0, 0.08);
     g.fillStyle = COL.line; g.font = '900 1.1px "Big Shoulders Display"';
-    g.fillText('RIMLIGHT', -7, 8.25); g.fillText('ROOFTOP LEAGUE', 6.6, 8.25);
+    g.fillText('RIMLIGHT', -3.4, 8.25); g.fillText('ROOFTOP LEAGUE', 5.4, 8.25);
     // wear
     for (let i = 0; i < 5200; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(255,240,215,.05)' : 'rgba(10,12,30,.06)'; const r = 0.02 + rnd() * 0.09; g.fillRect((rnd() - 0.5) * W, (rnd() - 0.5) * H, r * 2, r); }
   });
@@ -111,6 +111,7 @@ export function buildCourt(scene) {
     const a = -Math.PI * (0.02 + 0.96 * (i / 73)), d = 48 + rnd() * 62, w = 6 + rnd() * 8, h = 22 + rnd() * 34 + (rnd() < 0.12 ? 20 : 0);
     const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), mats[i % 3]); b.position.set(Math.cos(a) * d * 1.25, h / 2 - 25, Math.sin(a) * d); b.rotation.y = rnd(); scene.add(b);
   }
+  const streets = new THREE.Mesh(new THREE.CircleGeometry(175, 48), new THREE.MeshBasicMaterial({ color: '#1c1626' })); streets.rotation.x = -Math.PI / 2; streets.position.y = -22; scene.add(streets);
   // water tower
   const wt = new THREE.Group(); wt.position.set(17.8, 0, -13.6); scene.add(wt); const wood = std('#6e4230', { roughness: 1 });
   const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.8, 3, 20), wood); tank.position.y = 5; tank.castShadow = true; wt.add(tank);

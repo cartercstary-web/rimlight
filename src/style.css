@@ -58,3 +58,4 @@ fieldset{border:0;padding:0;display:flex;gap:4px}legend{font-size:14px;margin-bo
 #roster.nine{grid-template-columns:repeat(9,1fr)}#title .row{margin:0}#title .row button:not(.go){height:54px}#cform,#cform *{pointer-events:auto}#cform .row{margin-top:8px}
 #cin{width:260px;font:800 24px/1 var(--dis);letter-spacing:.08em;text-transform:uppercase;padding:14px 12px;border:0;border-radius:6px;background:var(--cream);color:var(--ink);user-select:text;-webkit-user-select:text}#cmsg{min-height:1.5em;margin-top:8px}
 @media(max-width:820px){#roster.nine{grid-template-columns:repeat(5,1fr)}}
+#cbox{z-index:6;background:#141826ee;pointer-events:auto}#locktile b{display:grid;place-items:center;height:clamp(48px,9.5vh,96px);margin-bottom:8px;font:900 48px/1 var(--dis);color:var(--gold)}
