@@ -2,8 +2,10 @@ import '@fontsource/big-shoulders-display/latin-800.css'; import '@fontsource/bi
 import '@fontsource/barlow/latin-500.css'; import '@fontsource/barlow/latin-600.css'; import '@fontsource/barlow/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
-import { ROSTER, TEAMS, byId, teamById, boosted, rivals } from './roster.js';
+import { ROSTER, TEAMS, byId, teamById, boosted, rivals, colorGap } from './roster.js';
 import { Sim, METER, IDEAL, HOOP_X } from './sim.js';
+import { Link, cleanCode } from './net.js';
+import { snapshot, receive, follow, applyInput, packEvent } from './sync.js';
 import { buildCourt } from './court.js';
 import { Figure, makeBall } from './figure.js';
 import { initAudio, sfx, setMuted, isMuted, suspend } from './audio.js';
@@ -36,20 +38,21 @@ addEventListener('resize', size); size();
 let mode = 'title', sim, figs = [], show, showId, slow = 0, shake = 0, freezeT = 0, gradeT = 0, gradePos = new THREE.Vector3();
 const showP = { x: 0, y: 0, z: 0, vx: 0, vz: 0, heading: 0.35, state: 'move', t: 0, side: -1, sideV: -1, phase: 0, passT: 0 };
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-function newSim(demo) {
-  figs.forEach((f) => f.dispose());
+function newSim(demo, on) {
+  figs.forEach((f) => f.dispose()); endT = 0; gradeT = 0; $('call').classList.remove('on');
   const rest = shuffle(ROSTER.map((p) => p.id).filter((id) => demo || id !== opt.pick)), home = demo ? rest.splice(0, 3) : [opt.pick, ...rest.splice(0, 2)];
+  if (on) { sides = on.sides; sim = new Sim({ home: on.home, away: on.away, boosts: sides.map((x) => x.stat), quarter: on.quarter, online: true }); } else {
   const mine = demo ? shuffle([...TEAMS])[0] : teamById(opt.team); sides = [mine, shuffle(rivals(mine))[0]];
-  sim = new Sim({ home, away: rest.slice(0, 3), boosts: sides.map((x) => x.stat), difficulty: opt.difficulty, quarter: demo ? 180 : opt.quarter, demo });
+  sim = new Sim({ home, away: rest.slice(0, 3), boosts: sides.map((x) => x.stat), difficulty: opt.difficulty, quarter: demo ? 180 : opt.quarter, demo }); }
   figs = sim.players.map((p) => { const f = new Figure(p.d, sides[p.team]); scene.add(f.root); return f; }); trailPts = []; slow = 0; acc = 0;
   sides.forEach((x, i) => { const e = document.querySelector(`.t${i}`); e.style.background = x.main; e.style.color = x.text; e.querySelector('span').textContent = x.short; });
 }
 function setMode(m) {
-  mode = m; for (const id of ['title', 'select', 'hud', 'pause', 'over']) $(id).hidden = !(id === m || (id === 'hud' && (m === 'play' || m === 'pause')) );
+  mode = m; $('lobby').hidden = true; for (const id of ['title', 'select', 'hud', 'pause', 'over']) $(id).hidden = !(id === m || (id === 'hud' && (m === 'play' || m === 'pause')) );
   if (m === 'play') { $('hud').hidden = false; document.activeElement?.blur(); }
   const sel = m === 'select'; figs.forEach((f) => (f.root.visible = !sel)); if (show) show.root.visible = sel;
   $('world').hidden = m !== 'play'; clearInput(); suspend(m === 'pause');
-  if (m === 'pause') $('resume').focus(); if (m === 'over') $('again').focus();
+  if (m === 'pause') { $('ptitle').textContent = net && !iPaused ? 'Opponent paused' : 'Paused'; $('resume').hidden = !!net && !iPaused; $('quit').textContent = net ? 'Leave game' : 'Quit to team select'; if (!$('resume').hidden) $('resume').focus(); } if (m === 'over') $('again').focus();
 }
 
 // ---------- player select ----------
@@ -79,19 +82,64 @@ for (const x of TEAMS) { const b = document.createElement('button'); b.dataset.i
 $('anyteam').onclick = () => { opt.team = shuffle(TEAMS.filter((x) => x.id !== opt.team))[0].id; sfx.ui(); save(); renderCard(); };
 for (const id of ['roster', 'teams']) $(id).addEventListener('keydown', (e) => { const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!k) return; e.preventDefault(); const c = [...$(id).children], b = c[(c.findIndex((x) => x.getAttribute('aria-checked') === 'true') + k + c.length) % c.length]; b.click(); b.focus(); });
 document.querySelectorAll('fieldset button').forEach((b) => (b.onclick = () => { const k = b.parentElement.dataset.k; opt[k] = k === 'quarter' ? +b.dataset.v : b.dataset.v; sfx.ui(); save(); renderCard(); }));
-const toSelect = () => { newSim(true); setMode('select'); renderCard(); };
+const toSelect = () => { leave(); newSim(true); setMode('select'); renderCard(); };
 const startGame = () => { initAudio(); newSim(false); setMode('play'); lastScore = ''; camX = 0; };
 $('play').onclick = () => { initAudio(); sfx.ui(); toSelect(); };
-$('start').onclick = startGame; $('again').onclick = startGame; $('change').onclick = $('quit').onclick = toSelect; $('resume').onclick = () => setMode('play');
+$('start').onclick = startGame; $('again').onclick = () => { if (!net) startGame(); else if (net.role === 'host') hostStart(); else { net.send({ k: 'again' }); $('again').textContent = 'Asking the host'; $('again').disabled = true; } }; $('change').onclick = $('quit').onclick = toSelect; $('resume').onclick = () => resume();
 const mute = () => { setMuted(!isMuted()); $('mute').textContent = `Sound: ${isMuted() ? 'off' : 'on'}`; }; $('mute').onclick = mute;
+
+// ---------- online ----------
+let net = null, me = 0, iPaused = false, theirs = null, outEv = [], sendT = 0, lastInput = '', shotDone = false;
+const hello = () => ({ k: 'hi', pick: opt.pick, team: opt.team });
+const flip = (t) => ({ ...t, main: t.trim, trim: t.main, text: t.main });
+const kit = (id, alt) => { const t = teamById(id) || TEAMS[0]; return alt ? flip(t) : t; };
+function leave() { if (net) { net.close(); net = null; } me = 0; iPaused = false; theirs = null; outEv = []; }
+function begin(o) { iPaused = false; outEv = []; lastInput = ''; newSim(false, o); $('again').disabled = false; $('again').textContent = 'Play again'; setMode('play'); camX = 0; if (document.hidden) pause(); }
+function hostStart() { // the host picks squads and settles jersey colours, then tells the guest
+  const a = kit(opt.team), alt = colorGap(a, kit(theirs.team)) < 100; let tb = theirs.team; if (alt && colorGap(a, kit(tb, true)) < 100) tb = shuffle(rivals(a))[0].id;
+  const useAlt = alt && tb === theirs.team, rest = shuffle(ROSTER.map((p) => p.id).filter((x) => x !== opt.pick && x !== theirs.pick));
+  const m = { k: 'go', home: [opt.pick, ...rest.splice(0, 2)], away: [theirs.pick, ...rest.splice(0, 2)], ta: opt.team, tb, alt: useAlt, quarter: opt.quarter };
+  net.send(m); begin({ home: m.home, away: m.away, sides: [a, kit(tb, useAlt)], quarter: opt.quarter });
+}
+const squad = (a) => Array.isArray(a) && a.length === 3 && a.every((x) => byId(x));
+function onMessage(m) {
+  if (m.k === 'pause' && mode === 'play') { iPaused = false; setMode('pause'); }
+  else if (m.k === 'resume' && mode === 'pause') { iPaused = false; setMode('play'); }
+  else if (net.role === 'host') {
+    if (m.k === 'hi' && !theirs) { theirs = { pick: byId(m.pick) ? m.pick : 'rook', team: teamById(m.team) ? m.team : 'tide' }; hostStart(); }
+    else if (m.k === 'in' && mode === 'play') applyInput(sim, m);
+    else if (m.k === 'again' && mode === 'over') hostStart();
+  } else if (m.k === 'go' && squad(m.home) && squad(m.away)) { me = 1; begin({ home: m.home, away: m.away, sides: [kit(m.ta), kit(m.tb, !!m.alt)], quarter: [60, 120, 180].includes(m.quarter) ? m.quarter : 60 }); }
+  else if (m.k === 's' && (mode === 'play' || mode === 'over')) receive(sim, m);
+}
+function connect(role, code) {
+  leave(); initAudio(); $('lpick').hidden = true; $('lmsg').textContent = role === 'host' ? 'Setting up your game.' : 'Connecting to the other player.';
+  const l = (net = new Link(role, {
+    code: (c) => { $('lwait').hidden = false; $('lshow').textContent = c; $('lcopy').textContent = 'Copy invite link'; $('lmsg').textContent = 'Waiting for the other player. The game starts when they join, so keep this tab open.'; },
+    open: () => { if (l === net && role === 'join') l.send(hello()); $('lmsg').textContent = 'Connected. Starting the game.'; },
+    message: (m) => { if (l === net) onMessage(m); },
+    fail: (why) => { if (l !== net) return; net = null; if (mode !== 'select') { toSelect(); } openLobby(why); },
+  })); l.start(code);
+}
+function openLobby(msg = '') {
+  $('lobby').hidden = false; $('lpick').hidden = false; $('lwait').hidden = true; $('lmsg').textContent = msg; $('lcode').value = joinCode;
+  $('lme').textContent = `You are ${byId(opt.pick).name}, playing for ${teamById(opt.team).name}. Go back to change that.`; (joinCode ? $('lform').querySelector('button') : $('lhost')).focus();
+}
+let joinCode = cleanCode(new URLSearchParams(location.search).get('join'));
+$('online').onclick = () => openLobby(); $('lhost').onclick = () => connect('host'); $('lback').onclick = () => { leave(); $('lobby').hidden = true; };
+$('lform').onsubmit = (e) => { e.preventDefault(); const c = cleanCode($('lcode').value); if (c.length !== 5) { $('lmsg').textContent = 'The code has five letters and numbers.'; return; } joinCode = c; connect('join', c); };
+$('lcopy').onclick = async () => { const u = `${location.origin}/?join=${$('lshow').textContent}`; try { await navigator.clipboard.writeText(u); $('lcopy').textContent = 'Link copied'; } catch { $('lmsg').textContent = `Send this link: ${u}`; } };
+addEventListener('pagehide', () => net?.close());
+function pause() { if (mode !== 'play') return; if (net) { iPaused = true; net.send({ k: 'pause' }); } setMode('pause'); }
+function resume() { if (mode !== 'pause' || (net && !iPaused)) return; if (net) net.send({ k: 'resume' }); setMode('play'); }
 
 // ---------- input ----------
 const down = new Set(); let shootHeld = false; const edge = { shoot: false, pass: false, cross: false, swap: false };
 function clearInput() { down.clear(); shootHeld = false; for (const k in edge) edge[k] = false; }
 addEventListener('keydown', (e) => {
   if (e.metaKey || (e.ctrlKey && (mode !== 'play' || e.code === 'KeyR'))) return;
-  if (e.code === 'KeyM' && !e.repeat) mute();
-  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (mode === 'play') setMode('pause'); else if (mode === 'pause') setMode('play'); return; }
+  if (e.code === 'KeyM' && !e.repeat && e.target.tagName !== 'INPUT') mute(); if (e.target.tagName === 'INPUT' && e.code !== 'Escape') return;
+  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (mode === 'play') pause(); else if (mode === 'pause') resume(); else if (!$('lobby').hidden) $('lback').click(); return; }
   if (mode !== 'play') return;
   if (/^(Key[WASDER]|Space|Arrow|Shift)/.test(e.code)) e.preventDefault();
   if (e.repeat) return; down.add(e.code); if (e.code === 'Space') edge.cross = true; if (e.code === 'KeyE') { edge.shoot = true; shootHeld = true; } if (e.code === 'KeyR') edge.pass = true;
@@ -100,9 +148,14 @@ addEventListener('keyup', (e) => { down.delete(e.code); if (e.code === 'KeyE') s
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('mousedown', (e) => { if (mode !== 'play') return; e.preventDefault(); if (e.button === 2 || (e.button === 0 && e.ctrlKey)) { edge.shoot = true; shootHeld = true; } else if (e.button === 0) edge.pass = true; });
 addEventListener('mouseup', (e) => { if (e.button === 2 || e.button === 0) shootHeld = false; });
-addEventListener('blur', () => { if (mode === 'play') setMode('pause'); }); document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') setMode('pause'); });
+addEventListener('blur', () => { if (net) clearInput(); else pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 function feed() {
-  const i = sim.input, k = (...c) => c.some((x) => down.has(x)); i.mx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'); i.mz = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'); i.sprint = k('ShiftLeft', 'ShiftRight'); i.shootHeld = shootHeld;
+  const i = sim.inputs[me], k = (...c) => c.some((x) => down.has(x)); i.mx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'); i.mz = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'); i.sprint = k('ShiftLeft', 'ShiftRight'); i.shootHeld = shootHeld;
+  if (me === 1) { // guest: send controls, with the shot timing seen on this screen
+    const u = sim.users[1], e = Object.keys(edge).filter((x) => edge[x]), key = [i.mx, i.mz, +i.sprint, +shootHeld].join(); if (e.includes('shoot')) shotDone = false;
+    if (key !== lastInput || e.length) { const t = u.state === 'shoot' && sim.ball.holder === u ? u.t : 0; if (!shootHeld && u.state === 'shoot') shotDone = true; net?.send({ k: 'in', i: [i.mx, i.mz, i.sprint, shootHeld], e, t }); lastInput = key; }
+    for (const x in edge) edge[x] = false; return;
+  }
   for (const e in edge) if (edge[e]) { i[e] = true; edge[e] = false; }
 }
 
@@ -112,26 +165,27 @@ const GR = { perfect: ['Perfect', '#3ddc84'], good: ['Good', '#f2b63c'], ok: ['Q
 function events() {
   const live = mode === 'play';
   for (const e of sim.events.splice(0)) {
-    if (e.type === 'score') { const h = court.hoops[e.team === 0 ? 1 : 0]; h.swish = 1; court.hype = e.team === 0 || !live ? 1 : 0.45; figs[sim.players.indexOf(e.p)].cheer = 1.5; if (e.kind === 'dunk') { h.bend = 1; shake = live ? 0.32 : 0; slow = live ? 0.42 : 0; } }
+    if (net?.role === 'host' && live && !(e.type === 'bounce' && sim.ball.holder)) outEv.push(packEvent(sim, e));
+    if (e.type === 'score') { const h = court.hoops[e.team === 0 ? 1 : 0]; h.swish = 1; court.hype = e.team === me || !live ? 1 : 0.45; figs[sim.players.indexOf(e.p)].cheer = 1.5; if (e.kind === 'dunk') { h.bend = 1; shake = live ? 0.32 : 0; slow = live && !net ? 0.42 : 0; } }
     if (!live) continue;
     switch (e.type) {
       case 'bounce': sfx.bounce(e.v); break; case 'rim': sfx.rim(e.v); break; case 'board': sfx.board(); break;
-      case 'cross': sfx.squeak(); break; case 'steal': sfx.slap(); call(e.p.team === 0 ? 'Steal!' : 'Stolen', e.p.team === 0 ? '#3ddc84' : '#ff8a6b'); break;
-      case 'block': sfx.slap(); shake = 0.16; sfx.cheer(0.6); call('Blocked!', e.p.team === 0 ? '#3ddc84' : '#ff8a6b'); break;
-      case 'ankles': call(e.p.team === 0 ? 'Left them standing' : 'Shook loose'); sfx.cheer(0.6); break;
+      case 'cross': sfx.squeak(); break; case 'steal': sfx.slap(); call(e.p.team === me ? 'Steal!' : 'Stolen', e.p.team === me ? '#3ddc84' : '#ff8a6b'); break;
+      case 'block': sfx.slap(); shake = 0.16; sfx.cheer(0.6); call('Blocked!', e.p.team === me ? '#3ddc84' : '#ff8a6b'); break;
+      case 'ankles': call(e.p.team === me ? 'Left them standing' : 'Shook loose'); sfx.cheer(0.6); break;
       case 'whistle': sfx.whistle(); if (e.why) call(e.why); break; case 'buzzer': sfx.buzzer(); if (sim.phase !== 'over') call(e.q > 4 ? 'Still tied' : e.q === 4 ? 'Overtime' : e.q === 2 ? 'Halftime' : `End of Q${e.q}`); break;
       case 'tick': sfx.tick(); break;
-      case 'shot': if (e.user && GR[e.grade]) { const [t, c] = GR[e.grade], g = $('grade'); g.textContent = e.contest > 0.45 ? `${t}, contested` : t; g.style.color = c; gradeT = 1.1; gradePos.set(e.p.x, e.p.y + e.p.d.h + 0.75, e.p.z); if (e.grade === 'perfect') sfx.perfect(); } break;
-      case 'score': { const us = e.team === 0; e.kind === 'dunk' ? sfx.dunk() : sfx.swish(); sfx.cheer(us ? (e.kind === 'dunk' || e.pts === 3 ? 1 : 0.6) : 0.2); const c = us ? '#f2b63c' : '#fbf3df'; if (us && e.p.streak === 3) call(`${e.p.d.name.split(' ')[0]} is lit`, '#ffb52e'); else if (e.kind === 'dunk') call(us ? 'Slam!' : `${e.p.d.name.split(' ')[0]} dunks it`, c); else if (e.pts === 3) call(us ? 'From deep!' : `${e.p.d.name.split(' ')[0]} for three`, c); else call('+2', c); break; }
+      case 'shot': if (e.user && e.p.team === me && GR[e.grade]) { const [t, c] = GR[e.grade], g = $('grade'); g.textContent = e.contest > 0.45 ? `${t}, contested` : t; g.style.color = c; gradeT = 1.1; gradePos.set(e.p.x, e.p.y + e.p.d.h + 0.75, e.p.z); if (e.grade === 'perfect') sfx.perfect(); } break;
+      case 'score': { const us = e.team === me; e.kind === 'dunk' ? sfx.dunk() : sfx.swish(); sfx.cheer(us ? (e.kind === 'dunk' || e.pts === 3 ? 1 : 0.6) : 0.2); const c = us ? '#f2b63c' : '#fbf3df'; if (us && e.p.streak === 3) call(`${e.p.d.name.split(' ')[0]} is lit`, '#ffb52e'); else if (e.kind === 'dunk') call(us ? 'Slam!' : `${e.p.d.name.split(' ')[0]} dunks it`, c); else if (e.pts === 3) call(us ? 'From deep!' : `${e.p.d.name.split(' ')[0]} for three`, c); else call('+2', c); break; }
       case 'over': endT = 1.8; break;
     }
   }
 }
 let endT = 0, lastScore = '';
 function finish() {
-  const [a, b] = sim.score; setMode('over'); $('res').textContent = a > b ? 'You win' : 'You lose'; $('ressub').textContent = `${sides[0].name} ${a}, ${sides[1].name} ${b}${sim.q > 4 ? ' in overtime' : ''}`;
+  const [a, b] = sim.score; setMode('over'); $('res').textContent = (me ? b > a : a > b) ? 'You win' : 'You lose'; $('ressub').textContent = `${sides[0].name} ${a}, ${sides[1].name} ${b}${sim.q > 4 ? ' in overtime' : ''}`;
   const mine = opt.pick;
-  $('box').innerHTML = '<thead><tr><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG</th><th>3P</th></tr></thead><tbody>' + sim.players.map((p, i) => { const s = p.stats; return `<tr class="${i === 3 ? 'sep' : ''} ${p.team === 0 && p.d.id === mine ? 'u' : ''}"><td>${p.d.name}</td><td>${s.pts}</td><td>${s.reb}</td><td>${s.ast}</td><td>${s.stl}</td><td>${s.blk}</td><td>${s.fgm}/${s.fga}</td><td>${s.tpm}/${s.tpa}</td></tr>`; }).join('') + '</tbody>';
+  $('box').innerHTML = '<thead><tr><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG</th><th>3P</th></tr></thead><tbody>' + sim.players.map((p, i) => { const s = p.stats; return `<tr class="${i === 3 ? 'sep' : ''} ${p.team === me && p.d.id === mine ? 'u' : ''}"><td>${p.d.name}</td><td>${s.pts}</td><td>${s.reb}</td><td>${s.ast}</td><td>${s.stl}</td><td>${s.blk}</td><td>${s.fgm}/${s.fga}</td><td>${s.tpm}/${s.tpa}</td></tr>`; }).join('') + '</tbody>';
 }
 
 // ---------- HUD ----------
@@ -139,15 +193,15 @@ const v3 = new THREE.Vector3();
 function place(el, x, y, z, ox = 0, oy = 0) { v3.set(x, y, z).project(cam); el.style.transform = `translate(${((v3.x + 1) / 2 * innerWidth + ox).toFixed(1)}px,${((1 - v3.y) / 2 * innerHeight + oy).toFixed(1)}px) translate(-50%,-100%)`; }
 const txt = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };
 function hud() {
-  const u = sim.user, c = sim.clock, b = sim.ball; txt('s0', String(sim.score[0])); txt('s1', String(sim.score[1]));
+  const u = sim.users[me], c = sim.clock, b = sim.ball; txt('s0', String(sim.score[0])); txt('s1', String(sim.score[1]));
   txt('clk', c < 10 ? c.toFixed(1) : `${Math.floor(Math.ceil(c) / 60)}:${String(Math.ceil(c) % 60).padStart(2, '0')}`); txt('qtr', sim.q > 4 ? 'OT' : `Q${sim.q}`);
   const s = Math.max(0, Math.ceil(sim.shotClock)); txt('sc', String(s)); $('sc').classList.toggle('low', s <= 5);
   document.querySelector('.t0').classList.toggle('poss', sim.poss === 0); document.querySelector('.t1').classList.toggle('poss', sim.poss === 1);
   txt('count', sim.phase === 'tip' && sim.q === 1 ? String(Math.max(1, Math.ceil(sim.phaseT))) : '');
   txt('mename', u.d.name); $('stam').style.transform = `scaleX(${u.stamina})`;
-  txt('hint', b.holder === u ? (sim.hoopDist(u) < 3.5 ? 'Press E to finish at the rim' : 'Hold E to shoot, release in the green. R passes') : sim.poss === 0 ? 'Get the ball' : 'E blocks, R steals, Space switches player');
+  txt('hint', b.holder === u ? (sim.hoopDist(u) < 3.5 ? 'Press E to finish at the rim' : 'Hold E to shoot, release in the green. R passes') : sim.poss === me ? 'Get the ball' : 'E blocks, R steals, Space switches player');
   place($('tagme'), u.x, u.y + u.d.h + 0.3, u.z); txt('tagme', u.d.name.split(' ')[0]);
-  const m = $('meter'), on = u.state === 'shoot' && !u.released; m.style.visibility = on ? 'visible' : 'hidden';
+  const m = $('meter'), on = u.state === 'shoot' && !u.released && !(me && shotDone); m.style.visibility = on ? 'visible' : 'hidden';
   if (on) { const w = sim.window(u); place(m, u.x, u.y + 0.7, u.z, 52, 0); m.children[1].style.transform = `scaleY(${clamp(u.t / METER, 0, 1)})`; m.children[0].style.bottom = `${(IDEAL - w) / METER * 100}%`; m.children[0].style.height = `${2 * w / METER * 100}%`; }
   $('grade').style.visibility = gradeT > 0 ? 'visible' : 'hidden'; if (gradeT > 0) place($('grade'), gradePos.x, gradePos.y + (1.1 - gradeT) * 0.4, gradePos.z);
 }
@@ -169,7 +223,8 @@ function frame(now) {
 }
 function tick(dt) {
   const paused = mode === 'pause'; if (!paused) t += dt; slow = Math.max(0, slow - dt); gradeT = Math.max(0, gradeT - dt); const g = paused ? 0 : dt * (slow > 0 ? 0.38 : 1);
-  if (mode !== 'select' && !paused) { acc += g; if (mode === 'play') feed(); while (acc >= STEP) { sim.step(STEP); acc -= STEP; } events(); if (mode !== 'play' && mode !== 'over' && sim.phase === 'over') { newSim(true); } }
+  if (mode !== 'select' && !paused) { acc += g; if (mode === 'play') feed(); if (me === 1) { follow(sim, g); acc = 0; } else while (acc >= STEP) { sim.step(STEP); acc -= STEP; } events();
+    if (net?.role === 'host' && (mode === 'play' || mode === 'over') && (sendT -= dt) <= 0) { sendT = 0.024; net.send(snapshot(sim, outEv)); outEv = []; } if (mode !== 'play' && mode !== 'over' && sim.phase === 'over') { newSim(true); } }
   if (endT > 0 && mode === 'play') { endT -= dt; if (endT <= 0) finish(); }
   const b = sim.ball;
   if (mode === 'select') {
@@ -178,11 +233,11 @@ function tick(dt) {
   } else {
     if (!paused) sim.players.forEach((p, i) => figs[i].update(p, { ball: b, hasBall: b.holder === p, phase: sim.phase, defending: p.state === 'move' && b.holder && b.holder.team !== p.team && Math.hypot(b.holder.x - p.x, b.holder.z - p.z) < 3.6, catching: b.pass && b.pass.to === p }, Math.max(g, 0.0001), t));
     ball.position.set(b.x, b.y, b.z); const v = Math.hypot(b.vx, b.vz); if (v > 0.1 && !paused) { ax.set(b.vz / v, 0, -b.vx / v); q.setFromAxisAngle(ax, (b.state === 'shot' ? -9 : v * 2.2) * g); ball.quaternion.premultiply(q); }
-    const usr = mode === 'play' ? sim.user : null; ring.visible = !!usr; if (usr) { ring.position.set(usr.x, 0.03, usr.z); }
-    const pt = usr && b.holder === usr ? sim.passTarget(usr, sim.input.mx, sim.input.mz) : null; passRing.visible = !!pt; if (pt) passRing.position.set(pt.x, 0.03, pt.z);
+    const usr = mode === 'play' ? sim.users[me] : null; ring.visible = !!usr; if (usr) { ring.position.set(usr.x, 0.03, usr.z); }
+    const pt = usr && b.holder === usr ? sim.passTarget(usr, sim.inputs[me].mx, sim.inputs[me].mz) : null; passRing.visible = !!pt; if (pt) passRing.position.set(pt.x, 0.03, pt.z);
     const hot = b.shot && b.shot.p.streak >= 3; if (!paused) { trailPts.unshift([b.x, b.y, b.z]); trailPts.length = Math.min(trailPts.length, 34); } trail.forEach((m, i) => { const p = trailPts[i * 2 + 1]; m.visible = !!(hot && p); if (p) m.position.set(...p); });
   }
   court.update(t, paused ? 0 : dt); camera(dt); if (mode === 'play') hud(); renderer.render(scene, cam);
 }
-newSim(true); setMode('title'); requestAnimationFrame(frame);
-if (import.meta.env.DEV) window.__game = { get sim() { return sim; }, get mode() { return mode; }, tick, opt, setMode, info: renderer.info };
+newSim(true); setMode('title'); if (joinCode) { toSelect(); $('online').textContent = `Join game ${joinCode}`; $('online').classList.add('go'); } requestAnimationFrame(frame);
+if (import.meta.env.DEV) window.__game = { get sim() { return sim; }, get mode() { return mode; }, get net() { return net; }, tick, opt, setMode, info: renderer.info };

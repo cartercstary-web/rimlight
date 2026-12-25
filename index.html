@@ -23,16 +23,22 @@
       <div id="opts">
         <fieldset data-k="difficulty"><legend>Difficulty</legend><button data-v="rookie">Rookie</button><button data-v="pro">Pro</button><button data-v="legend">Legend</button></fieldset>
         <fieldset data-k="quarter"><legend>Quarter length</legend><button data-v="60">1 min</button><button data-v="120">2 min</button><button data-v="180">3 min</button></fieldset>
-        <button class="go" id="start">Start game</button>
+        <button id="online">Play a friend online</button><button class="go" id="start">Start game</button>
       </div>
     </div>
   </section>
+  <section id="lobby" class="screen modal" hidden><div class="panel">
+    <h2>Play online</h2><p id="lme"></p>
+    <div id="lpick"><div><h3>Start a game</h3><p>You get a link to send to anyone. They need a computer with a keyboard, but no account.</p><button class="go" id="lhost">Create game</button></div>
+    <form id="lform"><h3>Join a game</h3><label for="lcode">Five-character code from the other player</label><div class="row"><input id="lcode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="go">Join</button></div></form></div>
+    <div id="lwait" hidden><p>Your game code</p><b id="lshow"></b><div class="row"><button class="go" id="lcopy">Copy invite link</button></div></div>
+    <p id="lmsg" role="status"></p><div class="row"><button id="lback">Back</button></div></div></section>
   <section id="hud" hidden>
     <div id="bug"><div class="tm t0"><span></span><b id="s0">0</b></div><div class="mid"><strong id="clk">1:00</strong><small id="qtr">Q1</small></div><div class="tm t1"><b id="s1">0</b><span></span></div><div id="sc">24</div></div>
     <div id="me"><b id="mename"></b><div class="bar"><i id="stam"></i></div><small id="hint"></small></div>
     <div id="call" aria-live="polite"></div><div id="count"></div>
   </section>
-  <section id="pause" class="screen modal" hidden><div class="panel"><h2>Paused</h2><div class="keys"></div><div class="row"><button class="go" id="resume">Resume</button><button id="mute">Sound: on</button><button id="quit">Quit to team select</button></div></div></section>
+  <section id="pause" class="screen modal" hidden><div class="panel"><h2 id="ptitle">Paused</h2><div class="keys"></div><div class="row"><button class="go" id="resume">Resume</button><button id="mute">Sound: on</button><button id="quit">Quit to team select</button></div></div></section>
   <section id="over" class="screen modal" hidden><div class="panel"><h2 id="res"></h2><p id="ressub"></p><div class="tw"><table id="box"></table></div><div class="row"><button class="go" id="again">Play again</button><button id="change">Change team or player</button></div></div></section>
 </main>
 <script type="module" src="/src/main.js"></script>

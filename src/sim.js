@@ -15,16 +15,17 @@ export const DIFF = {
 };
 
 export class Sim {
-  constructor({ home, away, difficulty = 'pro', quarter = 60, demo = false, boosts = [], rng = Math.random }) {
-    this.rng = rng; this.demo = demo; this.quarterLen = quarter;
+  constructor({ home, away, difficulty = 'pro', quarter = 60, demo = false, online = false, boosts = [], rng = Math.random }) {
+    this.rng = rng; this.demo = demo; this.online = online; this.quarterLen = quarter;
     this.diff = [demo ? DIFF.pro : DIFF.pro, DIFF[difficulty]];
     this.players = [];
     [home, away].forEach((ids, team) => ids.forEach((id, idx) => this.players.push(this.makePlayer(boosted(byId(id), boosts[team]), team, idx))));
     this.score = [0, 0]; this.q = 1; this.clock = quarter; this.shotClock = 24;
     this.events = []; this.time = 0; this.poss = 0; this.byQ = [[], []];
     this.ball = { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, state: 'loose', holder: null, noGrab: 0, spin: 0 };
-    this.user = demo ? null : this.players[0];
-    this.input = { mx: 0, mz: 0, sprint: false, shootHeld: false, shoot: false, release: false, pass: false, cross: false, swap: false };
+    // One slot per team. Team 1 is only human in an online game; its shot timing arrives as relT.
+    this.users = [demo ? null : this.players[0], online ? this.players[3] : null];
+    this.inputs = [0, 1].map((t) => ({ mx: 0, mz: 0, sprint: false, shootHeld: false, shoot: false, pass: false, cross: false, swap: false, relT: t ? 0 : undefined }));
     this.setupQuarter();
   }
   makePlayer(d, team, idx) {
@@ -33,6 +34,9 @@ export class Sim {
       ai: { t: 0, tx: 0, tz: 0, mode: 'wander', modeT: 0, spot: idx, spotT: 0, react: 0, jumped: false },
       stats: { pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0 } };
   }
+  get user() { return this.users[0]; }
+  get input() { return this.inputs[0]; }
+  isUser(p) { return this.users[p.team] === p; }
   emit(type, o = {}) { this.events.push({ type, ...o }); }
   dir(team) { return team === 0 ? 1 : -1; }
   hoopX(team) { return this.dir(team) * HOOP_X; }
@@ -56,7 +60,7 @@ export class Sim {
     this.ball.pass = null;
     this.gain(this.players[first * 3], 'tip');
   }
-  setUser(p) { if (!this.demo && p.team === 0) this.user = p; }
+  setUser(p) { if (this.users[p.team]) this.users[p.team] = p; }
   gain(p, how) {
     const b = this.ball, turned = p.team !== this.poss;
     b.state = 'held'; b.holder = p; b.pass = null; b.shot = null; b.lastTouch = p.team;
@@ -65,9 +69,9 @@ export class Sim {
     else if (how === 'reb') this.shotClock = Math.max(this.shotClock, 14);
     if (turned) { this.poss = p.team; b.passer = null; }
     p.ai.mode = 'wander'; p.ai.modeT = 0; p.ai.t = 0.35;
-    if (p.team === 0) this.setUser(p); else if (turned || how === 'tip' || how === 'inbound') this.setUser(this.players[p.idx]);
+    this.setUser(p); if (turned || how === 'tip' || how === 'inbound') this.setUser(this.players[(1 - p.team) * 3 + p.idx]);
     if (how === 'reb') { p.stats.reb++; this.emit('rebound', { p }); }
-    if (how === 'pass' && p === this.user && this.input.shootHeld) this.startShot(p);
+    if (how === 'pass' && this.isUser(p) && this.inputs[p.team].shootHeld) this.startShot(p);
   }
 
   // ---------- shooting ----------
@@ -98,6 +102,7 @@ export class Sim {
     if (this.ball.holder !== p || p.state !== 'move' || this.phase !== 'live') return false;
     const d = this.hoopDist(p), hx = this.hoopX(p.team) - p.x, hz = -p.z;
     const toward = (p.vx * hx + p.vz * hz) / (d || 1);
+    if (p.team === 1) this.inputs[1].relT = 0;
     p.t = 0; p.released = false; p.tap = false; p.shotThree = this.isThree(p); p.ai.err = null;
     if (d < 3.5 && (toward > 1.6 || d < 1.8)) {
       const sp = hyp(p.vx, p.vz);
@@ -119,8 +124,8 @@ export class Sim {
     b.shot = { p, make, three: p.shotThree, team: p.team, age: 0, tried: new Set(), dist: this.hoopDist(p) };
     p.stats.fga++; if (p.shotThree) p.stats.tpa++;
   }
-  releaseJumper(p) {
-    const err = p.t - IDEAL, w = this.window(p), c = this.contest(p);
+  releaseJumper(p, at = p.t) {
+    const err = at - IDEAL, w = this.window(p), c = this.contest(p);
     let grade, k = this.makeProb(p, c);
     if (p.tap) { grade = 'ok'; }
     else if (Math.abs(err) <= w) { grade = 'perfect'; k = Math.min(0.98, k + 0.52 * (1 - 0.7 * c)); if (this.hoopDist(p) > 9) k *= 0.55; }
@@ -136,14 +141,14 @@ export class Sim {
       ox = Math.cos(aa) * m; oz = Math.sin(aa) * m;
     }
     this.launch(p, make, T, hx + ox, oz);
-    this.emit('shot', { p, grade, contest: c, user: p === this.user });
+    this.emit('shot', { p, grade, contest: c, user: this.isUser(p) });
   }
   finishLayup(p) {
     const c = Math.max(p.fc, this.contest(p)), make = this.rng() < (0.72 + 0.0026 * p.d.r.fin) * (1 - 0.5 * c);
     const hx = this.hoopX(p.team), a = this.rng() * 6.28, m = make ? 0.03 : 0.26 + this.rng() * 0.08;
     p.shotThree = false; p.released = true;
     this.launch(p, make, 0.62, hx + Math.cos(a) * m, Math.sin(a) * m);
-    this.emit('shot', { p, grade: 'layup', contest: c, user: p === this.user });
+    this.emit('shot', { p, grade: 'layup', contest: c, user: this.isUser(p) });
   }
   finishDunk(p) {
     const b = this.ball; p.released = true; p.shotThree = false;
@@ -174,7 +179,7 @@ export class Sim {
     this.phase = 'dead'; this.phaseT = 0; this.deadWait = wait; this.shotClock = 24;
     const b = this.ball;
     this.inb = this.players.filter((q) => q.team === team).sort((a, c) => hyp(a.x - b.x, a.z - b.z) - hyp(c.x - b.x, c.z - b.z))[0];
-    if (team === 0) this.setUser(this.inb);
+    this.setUser(this.inb);
     b.passer = null;
   }
   turnover(team, why) { // `team` receives the ball
@@ -202,7 +207,7 @@ export class Sim {
     b.state = 'pass'; b.holder = null; b.pass = { from: p, to, tx, tz, t: 0, T, tried: new Set() };
     b.passer = p; b.passT = this.time; b.lastTouch = p.team;
     p.heading = Math.atan2(tx - p.x, tz - p.z); p.passT = 0.25;
-    if (p.team === 0) this.setUser(to);
+    this.setUser(to);
     this.emit('pass', { p, to });
   }
   crossover(p) {
@@ -226,7 +231,7 @@ export class Sim {
     const b = this.ball, d = hyp(b.x - p.x, b.z - p.z);
     if (d > 1.45 || h.state === 'dunk' || h.state === 'layup') return;
     p.heading = Math.atan2(h.x - p.x, h.z - p.z);
-    const k = clamp(0.2 + 0.0055 * (p.d.r.def - h.d.r.hnd * 0.75), 0.05, 0.5) * (p === this.user ? 1.25 : 0.8);
+    const k = clamp(0.2 + 0.0055 * (p.d.r.def - h.d.r.hnd * 0.75), 0.05, 0.5) * (this.isUser(p) ? 1.25 : 0.8);
     if (this.rng() < k) { h.state = 'stun'; h.t = h.stunT = 0.45; h.streak = 0; p.stats.stl++; p.state = 'move'; this.emit('steal', { p, on: h }); this.gain(p, 'steal'); }
   }
   jump(p) {
@@ -375,7 +380,7 @@ export class Sim {
     this.aiDefend(p, dt);
   }
   userPlayer(p, dt) {
-    const i = this.input, b = this.ball;
+    const i = this.inputs[p.team], b = this.ball;
     if (this.phase === 'dead' && p === this.inb) return this.go(p, b.x, b.z, true, dt, 1.05);
     if (this.phase === 'live') {
       if (b.holder === p) {
@@ -404,15 +409,16 @@ export class Sim {
       case 'shoot': {
         p.t += dt; p.y = 0.5 * Math.sin(Math.PI * clamp((p.t - 0.24) / 0.76));
         if (has && !p.released) {
-          if (p === this.user) {
-            if (!this.input.shootHeld && !p.tap) { if (p.t < 0.24) p.tap = true; else this.releaseJumper(p); }
+          if (this.isUser(p)) {
+            const i = this.inputs[p.team], at = Math.min(i.relT ?? p.t, p.t + 0.05);
+            if (!i.shootHeld && !p.tap) { if (at < 0.24) p.tap = true; else this.releaseJumper(p, at); }
             if (p.tap && p.t >= IDEAL) this.releaseJumper(p);
           } else {
             const w = this.window(p);
             if (p.ai.err === null) { const r = this.rng(), A = this.diff[p.team].aim; p.ai.err = r < 0.13 * A ? 0 : r < 0.62 * A ? w * 1.7 : (this.rng() < 0.5 ? -1 : 1) * w * 2.8; }
             if (p.t >= IDEAL + p.ai.err) this.releaseJumper(p);
           }
-          if (!p.released && p.t >= METER) this.releaseJumper(p);
+          if (!p.released && p.t >= (this.online && p.team === 1 ? 1 : METER)) this.releaseJumper(p, METER);
         }
         if (p.t > 1.02) { p.state = 'move'; p.y = 0; }
         break;
@@ -528,7 +534,7 @@ export class Sim {
 
   step(dt) {
     this.time += dt;
-    const b = this.ball, i = this.input;
+    const b = this.ball;
     if (this.phase === 'over') { this.stepBall(dt); this.clearEdges(); return; }
     if (this.phase === 'tip' || this.phase === 'break') {
       this.phaseT -= dt;
@@ -549,18 +555,18 @@ export class Sim {
       const p = this.inb, d = hyp(p.x - b.x, p.z - b.z);
       if (this.phaseT > this.deadWait && ((d < 0.8 && b.y < 1.9) || this.phaseT > 4.5)) { this.phase = 'live'; b.lastShot = null; p.state = 'move'; p.y = 0; this.gain(p, 'inbound'); }
     }
-    const u = this.user;
+    const us = [...this.users];
     for (const p of this.players) {
       this.stepState(p, dt);
       if (p.state === 'layup' || p.state === 'dunk') continue;
       if (p.state === 'shoot') { p.vx *= 1 - 3 * dt; p.vz *= 1 - 3 * dt; const a = Math.atan2(this.hoopX(p.team) - p.x, -p.z); p.heading = a; }
-      else if (p === u) this.userPlayer(p, dt); else this.aiPlayer(p, dt);
+      else if (p === us[p.team]) this.userPlayer(p, dt); else this.aiPlayer(p, dt);
       p.x += p.vx * dt; p.z += p.vz * dt;
     }
     this.collide(); this.stepBall(dt); this.clearEdges();
     if (this.clock <= 0 && b.state !== 'shot' && !(b.holder && b.holder.state === 'dunk')) this.endQuarter();
   }
-  clearEdges() { const i = this.input; i.shoot = i.release = i.pass = i.cross = i.swap = false; }
+  clearEdges() { for (const i of this.inputs) i.shoot = i.pass = i.cross = i.swap = false; }
   endQuarter() {
     const b = this.ball; if (b.holder) { b.lastTouch = b.holder.team; b.holder = null; b.state = 'loose'; } b.shot = b.pass = b.lastShot = null;
     this.emit('buzzer', { q: this.q });
