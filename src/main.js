@@ -457,12 +457,14 @@ function hud() {
   document.querySelector('.t0').classList.toggle('poss', sim.poss === 0); document.querySelector('.t1').classList.toggle('poss', sim.poss === 1);
   seen = u; const lit = u.streak >= 3; txt('mename', lit && viewW < 760 ? u.d.name.split(' ')[0] : u.d.name); $('lit').hidden = !lit; $('stam').style.transform = `scaleX(${u.stamina})`;
   $('hint').hidden = callT > 0;
+  $('boss').hidden = watching || unlocked < 2 || gradeT > 0; // the glowing sign over whoever the game's maker is playing
   if (watching) { txt('hint', sim.phase === 'tip' ? `Tip-off in ${Math.max(1, Math.ceil(sim.phaseT))}` : touch ? 'You are watching' : 'You are watching. Esc pauses'); for (const id of ['tagme', 'meter', 'grade']) $(id).style.visibility = 'hidden'; return; }
   if (touch) { const o = sim.poss === me; txt('tshoot', o ? 'Shoot' : 'Block'); txt('tpass', o ? 'Pass' : 'Steal'); txt('tcross', o ? 'Crossover' : 'Switch'); }
   txt('hint', sim.phase === 'tip' ? `Tip-off in ${Math.max(1, Math.ceil(sim.phaseT))}` : touch ? (b.holder === u ? (sim.hoopDist(u) < 3.5 ? 'Tap Shoot to finish' : 'Hold Shoot, let go in the green') : sim.poss === me ? 'Get the ball' : 'Stay in front of them') : b.holder === u ? (sim.hoopDist(u) < 3.5 ? 'Press E to finish at the rim' : 'Hold E to shoot, release in the green. R passes') : sim.poss === me ? 'Get the ball' : 'E blocks, R steals, Space switches player');
   place($('tagme'), u.x, u.y + u.d.h + 0.3, u.z); 
   const m = $('meter'), on = u.state === 'shoot' && !u.released && !(me && shotDone); m.style.visibility = on ? 'visible' : 'hidden';
   if (on) { const w = sim.window(u); place(m, u.x, u.y + u.d.h + 0.3, u.z); m.children[1].style.transform = `scaleX(${clamp(u.t / METER, 0, 1)})`; m.children[0].style.left = `${(IDEAL - w) / METER * 100}%`; m.children[0].style.width = `${2 * w / METER * 100}%`; }
+  if (!$('boss').hidden) place($('boss'), u.x, u.y + u.d.h + 0.3, u.z, 0, on ? -24 : -17);
   $('tagme').style.visibility = on || gradeT > 0 ? 'hidden' : 'visible';
   $('grade').style.visibility = gradeT > 0 ? 'visible' : 'hidden'; if (gradeT > 0) place($('grade'), gradePos.x, gradePos.y + (1.1 - gradeT) * 0.4, gradePos.z);
 }
