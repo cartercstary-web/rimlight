@@ -19,7 +19,7 @@ export const START = 100;
 export function wallet(raw) {
   const w = raw && typeof raw === 'object' ? raw : {}, owned = new Set(['classic', ...(Array.isArray(w.owned) ? w.owned : [])].filter((id) => SKINS.some((s) => s.id === id))), wear = {};
   for (const [p, id] of Object.entries(w.wear && typeof w.wear === 'object' ? w.wear : {})) if (owned.has(id)) wear[p] = id;
-  return { coins: Number.isFinite(w.coins) ? Math.max(0, Math.min(999999, Math.floor(w.coins))) : START, owned: [...owned], wear };
+  return { coins: Number.isFinite(w.coins) ? Math.max(0, Math.min(9999999999, Math.floor(w.coins))) : START, owned: [...owned], wear };
 }
 /** Coins for a finished game. */
 export function reward({ points, won, difficulty, online }) {

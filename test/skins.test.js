@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { SKINS, START, wallet, reward, buy, wear, skinById } from '../src/skins.js';
 for (const junk of [null, undefined, 'x', 7, [], { coins: 'lots', owned: 'gold', wear: 3 }, { coins: NaN, owned: ['nope'], wear: { juno: 'gold' } }]) { const w = wallet(junk); assert.equal(w.coins, START); assert.deepEqual(w.owned, ['classic']); assert.deepEqual(w.wear, {}); }
-assert.equal(wallet({ coins: -50 }).coins, 0); assert.equal(wallet({ coins: 12.9 }).coins, 12);
+assert.equal(wallet({ coins: -50 }).coins, 0); assert.equal(wallet({ coins: 12.9 }).coins, 12); assert.equal(wallet({ coins: 1e9 + 120 }).coins, 1e9 + 120);
 const w = wallet({}); assert.equal(buy(w, 'gold'), false); assert.equal(w.coins, START); assert.equal(wear(w, 'juno', 'gold'), false);
 assert.equal(buy(w, 'stripes'), true); assert.equal(w.coins, 0); assert.equal(buy(w, 'stripes'), false, 'never charged twice'); assert.equal(wear(w, 'juno', 'stripes'), true);
 assert.deepEqual(wallet(JSON.parse(JSON.stringify(w))), w, 'survives saving'); assert.equal(buy(w, 'made-up'), false);

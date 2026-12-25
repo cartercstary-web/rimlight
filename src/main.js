@@ -19,8 +19,8 @@ document.querySelector('.keys').innerHTML = KEYS.map(([a, b]) => `<b>${a}</b><sp
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('rimlight') || '{}'); } catch { /* storage blocked */ }
 const opt = { difficulty: ['rookie', 'pro', 'legend'].includes(saved.difficulty) ? saved.difficulty : 'rookie', quarter: [60, 120, 180].includes(saved.quarter) ? saved.quarter : 60, pick: ROSTER.some((p) => p.id === saved.pick) ? saved.pick : 'rook', team: teamById(saved.team) ? saved.team : 'tide', map: Object.hasOwn(MAPS, saved.map) ? saved.map : 'rooftop' };
 // Coins and skins live in this browser. Always reread before changing, so two open tabs cannot undo each other.
-let unlocked = false; // the player code also opens every skin
-let purse; const readPurse = () => { let r = null; try { r = JSON.parse(localStorage.getItem('rimlight-shop')); } catch { r = purse; } purse = wallet(r); if (unlocked) purse.owned = SKINS.map((s) => s.id); return purse; };
+let unlocked = false; // the player code also opens every skin and a billion coins
+let purse; const readPurse = () => { let r = null; try { r = JSON.parse(localStorage.getItem('rimlight-shop')); } catch { r = purse; } purse = wallet(r); if (unlocked) { purse.owned = SKINS.map((s) => s.id); purse.coins = Math.max(purse.coins, 1e9); } return purse; };
 const savePurse = () => { try { localStorage.setItem('rimlight-shop', JSON.stringify(purse)); } catch { /* storage blocked */ } showCoins(); };
 const showCoins = () => document.querySelectorAll('.coins').forEach((e) => (e.textContent = `${purse.coins.toLocaleString('en-US')} coin${purse.coins === 1 ? '' : 's'}`));
 const worn = (p) => purse.wear[p] || 'classic'; readPurse(); showCoins();
