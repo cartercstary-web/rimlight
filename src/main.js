@@ -221,6 +221,9 @@ function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0.0001, 0.05); tick(dt);
   if (raw > 0.026 && raw < 0.2) { if (++slowFrames > 90 && maxDpr > 1) { maxDpr = Math.max(1, maxDpr - 0.5); slowFrames = 0; size(); } } else slowFrames = Math.max(0, slowFrames - 1);
 }
+// The host runs the game for both players, so keep it going if the browser stops drawing this tab.
+let bgLast = 0;
+setInterval(() => { const now = performance.now(); if (net?.role === 'host' && mode === 'play' && now - last > 250) { let d = Math.min((now - bgLast) / 1000, 1.1); while (d > 0.001) { tick(Math.min(d, 0.05)); d -= 0.05; } } bgLast = now; }, 33);
 function tick(dt) {
   const paused = mode === 'pause'; if (!paused) t += dt; slow = Math.max(0, slow - dt); gradeT = Math.max(0, gradeT - dt); const g = paused ? 0 : dt * (slow > 0 ? 0.38 : 1);
   if (mode !== 'select' && !paused) { acc += g; if (mode === 'play') feed(); if (me === 1) { follow(sim, g); acc = 0; } else while (acc >= STEP) { sim.step(STEP); acc -= STEP; } events();
