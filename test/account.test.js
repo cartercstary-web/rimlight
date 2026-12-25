@@ -16,8 +16,9 @@ assert.equal((await go({ do: 'save', rev: 2, data: { shop: { x: 'a'.repeat(30000
 assert(!(await go({ do: 'save', rev: 2, data: {}, code: 'nope123' }, c2)).body.admin); assert(!(await go({ do: 'load' }, c2)).body.admin);
 assert.equal((await go({ do: 'save', rev: 3, data: {}, code: 'admin' }, c2)).body.admin, 1, 'the player code never brings the billion'); assert.equal((await go({ do: 'load' }, c2)).body.admin, 1);
 await go({ do: 'logout' }, c1); assert((await go({ do: 'load' }, c1)).body.out); assert((await go({ do: 'load' }, c2)).body.ok);
-for (let i = 0; i < 8; i++) await go({ do: 'login', name: 'Zed_1', pass: 'wrongwrong' }); assert.equal((await go({ do: 'login', name: 'Zed_1', pass: 'longenough' })).status, 429); assert((await go({ do: 'login', name: 'Zed_1', pass: 'longenough' }, '', Date.now() + 700000)).body.ok);
-let n429 = 0; for (let i = 0; i < 34; i++) if ((await account({ body: { do: 'login', name: 'x', pass: 'y' }, ip: 'same' }, s)).status === 429) n429++; assert.equal(n429, 4);
+const T = Date.now(); for (let i = 0; i < 8; i++) await go({ do: 'login', name: 'Zed_1', pass: 'wrongwrong' }, '', T); // eight wrong passwords lock the account for one minute, no longer
+assert.equal((await go({ do: 'login', name: 'Zed_1', pass: 'longenough' }, '', T + 59000)).status, 429); assert((await go({ do: 'login', name: 'Zed_1', pass: 'longenough' }, '', T + 60000)).body.ok);
+let n429 = 0; for (let i = 0; i < 34; i++) if ((await account({ body: { do: 'login', name: 'x', pass: 'y' }, ip: 'same' }, s, T)).status === 429) n429++; assert.equal(n429, 4);
 assert.equal((await go({ do: 'delete', name: 'Zed_1', pass: 'nopenope1' })).status, 401); assert((await go({ do: 'delete', name: 'Zed_1', pass: 'longenough' }, '', Date.now() + 700000)).body.ok); assert((await go({ do: 'load' }, c2)).body.out);
 const m = merge({ shop: { coins: 10, owned: ['a'], stars: ['x'], wear: { p: 'a' } }, season: { titles: 2, now: null }, me: { name: 'C' } }, { shop: { coins: 50, owned: ['b'], stars: [], wear: { p: 'b' } }, season: { titles: 1, now: { r: 1 } } });
 assert.deepEqual([m.shop.coins, m.shop.owned, m.shop.stars, m.shop.wear.p, m.season.titles, m.season.now.r, m.me.name], [50, ['a', 'b'], ['x'], 'b', 2, 1, 'C']); assert.deepEqual(merge(null, null), {});

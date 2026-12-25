@@ -5,7 +5,7 @@ import { checkCode } from '../src/unlock.js';
 const slow = promisify(scrypt), sha = (s) => createHash('sha256').update(s).digest('hex');
 const scramble = async (pw, salt) => (await slow(pw.normalize('NFC'), Buffer.from(salt, 'hex'), 32, { N: 32768, r: 8, p: 1, maxmem: 128 * 1024 * 1024 })).toString('hex');
 const same = (a, b) => { const x = Buffer.from(a, 'hex'), y = Buffer.from(b, 'hex'); return x.length === y.length && timingSafeEqual(x, y); };
-const KEEP = 180 * 24 * 3600, TRIES = 8, WAIT = 10 * 60 * 1000, MAX = 24000, PARTS = ['shop', 'me', 'season', 'opts'];
+const KEEP = 180 * 24 * 3600, TRIES = 8, WAIT = 60 * 1000, MAX = 24000, PARTS = ['shop', 'me', 'season', 'opts'];
 const NO = (status, msg) => ({ status, body: { ok: false, msg } });
 const BUSY = NO(503, 'Something went wrong saving that. Try again in a moment.');
 const nameOk = (n) => typeof n === 'string' && /^[A-Za-z0-9_]{3,16}$/.test(n), passOk = (p) => typeof p === 'string' && p.length >= 8 && p.length <= 100;
@@ -23,7 +23,7 @@ export async function account(req, store, now = Date.now()) {
   const start = (u) => { const t = randomBytes(24).toString('hex'); u.sessions = [...(u.sessions || []).filter((s) => now - s.at < KEEP * 1000).slice(-9), { h: sha(t), at: now }]; return `${u.name.toLowerCase()}.${t}`; };
   const [who, token] = session.split('.'), signedIn = (u) => !!token && (u.sessions || []).some((s) => s.h === sha(token) && now - s.at < KEEP * 1000);
 
-  if (b.do === 'signup' || b.do === 'login' || b.do === 'delete') { if (await store.hit(`ip:${sha(String(req.ip)).slice(0, 24)}:${Math.floor(now / WAIT)}`, 600) > 30) return NO(429, 'Too many tries. Wait ten minutes, then try again.'); }
+  if (b.do === 'signup' || b.do === 'login' || b.do === 'delete') { if (await store.hit(`ip:${sha(String(req.ip)).slice(0, 24)}:${Math.floor(now / WAIT)}`, 120) > 30) return NO(429, 'Too many tries. Wait one minute, then try again.'); }
   if (b.do === 'signup') {
     if (!nameOk(b.name)) return NO(400, 'Usernames are 3 to 16 letters, numbers or underscores.'); if (!passOk(b.pass)) return NO(400, 'Passwords need at least 8 characters.');
     if (b.pass.toLowerCase() === b.name.toLowerCase()) return NO(400, 'Your password can\'t be your username.');
@@ -34,7 +34,7 @@ export async function account(req, store, now = Date.now()) {
   if (b.do === 'login' || b.do === 'delete') {
     const bad = NO(401, 'That username or password is not right.'); if (!nameOk(b.name) || !passOk(b.pass)) return bad;
     const raw = await store.get(key(b.name)); if (!raw) { await scramble(b.pass, '00'.repeat(16)); return bad; }
-    const u0 = JSON.parse(raw); if (u0.lock > now) return NO(429, 'Too many wrong passwords. Wait ten minutes, then try again.');
+    const u0 = JSON.parse(raw); if (u0.lock > now) return NO(429, 'Too many wrong passwords. Wait one minute, then try again.');
     const right = same(await scramble(b.pass, u0.salt), u0.hash);
     if (right && b.do === 'delete') { await store.remove(key(b.name)); return { status: 200, cookie: '', body: { ok: true } }; }
     return (await change(key(b.name), (u) => { if (!right) { u.fails = (u.fails || 0) + 1; if (u.fails >= TRIES) { u.lock = now + WAIT; u.fails = 0; } return { ...bad, write: true }; } u.fails = 0; delete u.lock; const cookie = start(u); return { status: 200, cookie, body: view(u), write: true }; })) || bad;
