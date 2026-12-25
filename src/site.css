@@ -23,3 +23,4 @@ footer{background:var(--ink);color:var(--cream);padding:44px var(--x);display:fl
 @media(hover:none) and (pointer:coarse){.pitch .touch{display:block}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .coins{margin-top:clamp(28px,4vw,52px);font-size:20px;max-width:58ch;font-weight:600}
+.phone{margin-top:18px;font-size:18px}

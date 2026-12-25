@@ -19,6 +19,7 @@ export const SKINS = [
   { id: 'alien', name: 'Alien', price: 1000, blurb: 'Came a long way for this game.', body: '#7be05a', bodyMat: { roughness: 0.3 }, hair: '#2f8f4a', shoe: '#c9ff5a', shoeGlow: '#7dff00', eyes: '#101018', extra: 'antenna', pattern: 'dots' },
   { id: 'gold', name: 'Solid gold', price: 1200, blurb: 'For players who have earned it.', body: '#ffc93a', bodyMat: { roughness: 0.22, metalness: 0.5, emissive: '#8a5200', emissiveIntensity: 0.45 }, hair: '#ffe08a', shoe: '#ffd75e', shoeGlow: '#a86a00', pattern: 'pin' },
   { id: 'diamond', name: 'Diamond', price: 2000, blurb: 'The rarest look in the game.', body: '#dff6ff', bodyMat: { roughness: 0.04, metalness: 0.65, emissive: '#6fc8ff', emissiveIntensity: 0.35 }, hair: '#ffffff', hairGlow: '#9fe0ff', shoe: '#ffffff', shoeGlow: '#7fd4ff', eyes: '#4ad0ff', pattern: 'shards' },
+  { id: 'champ', name: 'Champion', price: 0, prize: true, blurb: 'Only for players who have won a season.', pattern: 'champ', hair: '#ffd75e', hairGlow: '#a86a00', shoe: '#ffd75e', shoeGlow: '#c98500' },
 ];
 import { STARS } from './roster.js';
 import { activeGoals } from './goals.js';
@@ -37,7 +38,7 @@ export function reward({ points, won, difficulty, online }) {
   return { finish: 25, points: points * 2, win, total: 25 + points * 2 + win };
 }
 export function buy(w, id) {
-  const s = SKINS.find((x) => x.id === id); if (!s || w.owned.includes(id) || w.coins < s.price) return false;
+  const s = SKINS.find((x) => x.id === id); if (!s || s.prize || w.owned.includes(id) || w.coins < s.price) return false;
   w.coins -= s.price; w.owned.push(id); return true;
 }
 /** Unlock a star player. */

@@ -23,6 +23,7 @@ export const sfx = {
   buzzer: () => ac && (tone('sawtooth', 220, 218, 0.22, 0.85), tone('square', 277, 275, 0.1, 0.85)),
   squeak: () => ac && tone('sine', 1500, 2250, 0.05, 0.08),
   slap: () => ac && hiss('bandpass', 1500, 500, 1, 0.55, 0.08),
+  fire: () => ac && (tone('sawtooth', 180, 620, 0.1, 0.45), setTimeout(() => tone('triangle', 990, 1480, 0.12, 0.3), 120)),
   perfect: () => ac && (tone('triangle', 880, 884, 0.12, 0.16), setTimeout(() => tone('triangle', 1320, 1326, 0.12, 0.28), 65)),
   ui: () => ac && tone('triangle', 520, 660, 0.08, 0.07),
   tick: () => ac && tone('square', 900, 890, 0.04, 0.07),

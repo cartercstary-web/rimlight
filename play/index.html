@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Rimlight: 3-on-3 basketball</title>
-<meta name="description" content="A 3-on-3 basketball game in your browser. Pick a player, move with WASD, press E to shoot.">
+<meta name="description" content="A 3-on-3 basketball game in your browser. Pick a player, and play with a keyboard or on your phone.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 </head>
 <body>
@@ -20,7 +20,7 @@
     <div id="bottom">
       <div id="roster" role="radiogroup" aria-label="Choose your player"></div>
       <div id="opts">
-        <fieldset data-k="foe"><legend>Play against</legend><button data-v="bot">Bot</button><button data-v="player">Player</button><button data-v="friend">Friend</button><button data-v="watch">Watch</button></fieldset>
+        <fieldset data-k="foe"><legend>Play against</legend><button data-v="bot">Bot</button><button data-v="player">Player</button><button data-v="friend">Friend</button><button data-v="season">Season</button><button data-v="watch">Watch</button></fieldset>
         <fieldset data-k="difficulty" id="diff"><legend>Difficulty</legend><button data-v="rookie">Rookie</button><button data-v="pro">Pro</button><button data-v="legend">Legend</button></fieldset>
         <fieldset data-k="quarter"><legend>Quarter length</legend><button data-v="60">1 min</button><button data-v="120">2 min</button><button data-v="180">3 min</button></fieldset>
         <button class="go" id="start">Start game</button>
@@ -33,17 +33,19 @@
     <div id="slist"><div id="sgrid" role="radiogroup" aria-label="Choose one"></div></div>
     <div id="sbar"><div><h3 id="sname"></h3><p id="sblurb" role="status"></p></div><div class="row"><button id="sback">Back</button><button class="go" id="sbuy"></button></div></div>
   </section>
+  <section id="season" class="screen modal" hidden><div class="panel"><h2 id="sntitle">Season</h2><p id="snlead"></p><div id="snbox"><div class="tw"><table id="sntable"></table></div><div id="sncup"></div></div><div class="row"><button class="go" id="sngo"></button><button id="snnew">Start over</button><button id="snback">Back</button></div></div></section>
   <section id="cbox" class="screen modal" hidden><div class="panel"><h2>Player code</h2><form id="cform"><label for="cin">Type your code to unlock the hidden player</label><div class="row"><input id="cin" maxlength="20" autocomplete="off" spellcheck="false"><button class="go">Unlock</button><button type="button" id="cback">Back</button></div><p id="cmsg" role="status"></p></form></div></section>
   <section id="lobby" class="screen modal" hidden><div class="panel">
     <h2 id="ltitle">Play online</h2><p id="lme"></p>
-    <div id="lpick"><div><h3>Start a game</h3><p>You get a link to send to anyone. They need a computer with a keyboard, but no account. You both play on the map you picked.</p><button class="go" id="lhost">Create game</button></div>
+    <div id="lpick"><div><h3>Start a game</h3><p>You get a link to send to anyone. They can play on a computer or a phone, with no account. You both play on the map you picked.</p><button class="go" id="lhost">Create game</button></div>
     <form id="lform"><h3>Join a game</h3><label for="lcode">Five-character code from the other player</label><div class="row"><input id="lcode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="go">Join</button></div></form></div>
     <div id="lwait" hidden><p>Your game code</p><b id="lshow"></b><div class="row"><button class="go" id="lcopy">Copy invite link</button></div></div>
     <p id="lmsg" role="status"></p><p id="lnote" hidden>Random matches connect your computer straight to the other player's, so their computer can see your internet address (IP). There is no chat, and they never see your name.</p><div class="row"><button class="go" id="lfind">Find a player</button><button id="lbot">Play a bot instead</button><button id="lback">Back</button></div></div></section>
   <section id="hud" hidden>
-    <div id="topbar"><div id="bug"><div class="tm t0"><span></span><b id="s0">0</b></div><div class="mid"><strong id="clk">1:00</strong><small id="qtr">Q1</small></div><div class="tm t1"><b id="s1">0</b><span></span></div><div id="sc">24</div></div></div>
-    <div id="botbar"><div id="me"><b id="mename"></b><div class="bar"><i id="stam"></i></div></div><div id="say"><small id="hint"></small><div id="call" aria-live="polite"></div></div></div>
-    
+    <div id="topbar"><div id="bug"><div class="tm t0"><span></span><b id="s0">0</b></div><div class="mid"><strong id="clk">1:00</strong><small id="qtr">Q1</small></div><div class="tm t1"><b id="s1">0</b><span></span></div><div id="sc">24</div></div><button id="tpause" aria-label="Pause"><i></i><i></i></button></div>
+    <div id="botbar"><div id="me"><div class="nm"><b id="mename"></b><em id="lit" hidden>On fire</em></div><div class="bar"><i id="stam"></i></div></div><div id="say"><small id="hint"></small><div id="call" aria-live="polite"></div></div></div>
+    <div id="stick" aria-label="Move"><div id="ring"><i id="nub"></i></div></div>
+    <div id="btns"><button id="tcross" tabindex="-1">Crossover</button><button id="tpass" tabindex="-1">Pass</button><button id="tshoot" tabindex="-1">Shoot</button></div>
   </section>
   <section id="replay" hidden>
     <div id="rtop"><h2 id="rtitle">Replay</h2></div>

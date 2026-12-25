@@ -2,6 +2,7 @@ import '@fontsource/big-shoulders-display/latin-800.css'; import '@fontsource/bi
 import '@fontsource/barlow/latin-500.css'; import '@fontsource/barlow/latin-600.css'; import '@fontsource/barlow/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
+import { newSeason, advance, opponent, played, standings, loadSeason, GAMES } from './season.js';
 import { goalById, settle, totals } from './goals.js';
 import { ROSTER, STARS, ADMIN, TEAMS, byId, teamById, boosted, rivals, colorGap } from './roster.js';
 import { Sim, METER, IDEAL, HOOP_X } from './sim.js';
@@ -17,7 +18,10 @@ import { initAudio, sfx, setMuted, isMuted, suspend } from './audio.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const KEYS = [['W A S D', 'Move'], ['E', 'Shoot. Hold, then let go in the green. Near the basket: layup or dunk. On defense: jump to block'], ['R', 'Pass toward the way you are moving. On defense: steal'], ['Space', 'Crossover. On defense: switch player'], ['Shift', 'Sprint'], ['Mouse', 'Right-click also shoots, left-click also passes'], ['Esc or P', 'Pause'], ['F', 'Full screen on or off'], ['M', 'Sound on or off']];
-document.querySelector('.keys').innerHTML = KEYS.map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join('');
+const TOUCH_KEYS = [['Stick', 'Move. Push past the ring to sprint'], ['Shoot', 'Hold, then let go in the green. Near the basket: layup or dunk'], ['Pass', 'Passes the way you are moving'], ['Crossover', 'Shake off your defender'], ['Block', 'On defense: jump to block'], ['Steal', 'On defense: go for the ball'], ['Switch', 'On defense: change player']];
+// Phones and tablets get a thumb stick and buttons. Whichever you used last, touch or keyboard, decides.
+let touch = null; function setTouch(on) { if (on === touch) return; touch = on; document.body.classList.toggle('touch', on); document.querySelector('.keys').innerHTML = (on ? TOUCH_KEYS : KEYS).map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join(''); }
+const coarse = matchMedia('(pointer: coarse)'); setTouch(coarse.matches); coarse.addEventListener('change', () => { setTouch(coarse.matches); size(); });
 
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('rimlight') || '{}'); } catch { /* storage blocked */ }
 const opt = { difficulty: ['rookie', 'pro', 'legend'].includes(saved.difficulty) ? saved.difficulty : 'rookie', quarter: [60, 120, 180].includes(saved.quarter) ? saved.quarter : 60, pick: ROSTER.some((p) => p.id === saved.pick) ? saved.pick : 'rook', star: STARS.some((p) => p.id === saved.pick) ? saved.pick : null, team: teamById(saved.team) ? saved.team : 'tide', map: Object.hasOwn(MAPS, saved.map) ? saved.map : 'rooftop', replays: saved.replays !== false, foe: 'bot', met: saved.met === true };
@@ -45,13 +49,13 @@ const passRing = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.41, 32), new THRE
 const trail = Array.from({ length: 16 }, (_, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.115 * (1 - i / 18), 10, 8), new THREE.MeshBasicMaterial({ color: '#ffb52e', transparent: true, opacity: 0.4 * (1 - i / 16), depthWrite: false })); m.visible = false; scene.add(m); return m; });
 let trailPts = [];
 
-let maxDpr = Math.min(devicePixelRatio, 2);
+let maxDpr = Math.min(devicePixelRatio, touch ? 1.5 : 2);
 // The 3D view only fills the space the current screen leaves free, so text never sits on top of the game.
 let viewW = innerWidth, viewH = innerHeight, mode = 'title';
 const posing = () => mode === 'select' || mode === 'shop'; // screens that show off one player
 function size() {
-  let top = 0, end = innerHeight; if (mode === 'title') end = $('title').getBoundingClientRect().top; else if (mode === 'play' || mode === 'pause') { top = $('topbar').offsetHeight; end = innerHeight - $('botbar').offsetHeight; } else if (mode === 'replay') { top = $('rtop').offsetHeight; end = innerHeight - $('rbot').offsetHeight; }
-  viewW = innerWidth; viewH = Math.max(80, Math.round(end - top)); for (const id of ['gl', 'world']) { const s = $(id).style; s.top = `${top}px`; s.height = `${viewH}px`; s.bottom = 'auto'; }
+  let top = 0, end = innerHeight, left = 0, right = innerWidth; if (mode === 'title') end = $('title').getBoundingClientRect().top; else if (mode === 'play' || mode === 'pause') { const b = $('botbar').getBoundingClientRect(); top = $('topbar').offsetHeight; end = b.top; left = b.left; right = b.right; } else if (mode === 'replay') { top = $('rtop').offsetHeight; end = innerHeight - $('rbot').offsetHeight; }
+  viewW = Math.max(80, Math.round(right - left)); viewH = Math.max(80, Math.round(end - top)); for (const id of ['gl', 'world']) { const s = $(id).style; s.left = `${left}px`; s.width = `${viewW}px`; s.top = `${top}px`; s.height = `${viewH}px`; s.bottom = 'auto'; }
   renderer.setPixelRatio(maxDpr); renderer.setSize(viewW, viewH, false); cam.aspect = viewW / viewH; cam.updateProjectionMatrix();
 }
 addEventListener('resize', size); size();
@@ -59,13 +63,13 @@ addEventListener('resize', size); size();
 let sim, figs = [], show, showId, slow = 0, shake = 0, freezeT = 0, gradeT = 0, gradePos = new THREE.Vector3();
 const showP = { x: 0, y: 0, z: 0, vx: 0, vz: 0, heading: 0.35, state: 'move', t: 0, side: -1, sideV: -1, phase: 0, passT: 0 };
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-let watching = false; // the computer plays both teams and you sit back
-function newSim(demo, on, watch = false) {
-  watching = watch;
+let seasonGame = false, watching = false; // the computer plays both teams and you sit back
+function newSim(demo, on, watch = false, foe = null) {
+  watching = watch; seasonGame = !!foe;
   figs.forEach((f) => f.dispose()); endT = 0; gradeT = 0; callT = 0; $('call').classList.remove('on');
   const rest = shuffle(ROSTER.map((p) => p.id).filter((id) => demo || id !== opt.pick)), home = demo ? rest.splice(0, 3) : [opt.pick, ...rest.splice(0, 2)];
   if (on) { sides = on.sides; sim = new Sim({ home: on.home, away: on.away, boosts: sides.map((x) => x.stat), quarter: on.quarter, online: true }); } else {
-  const mine = demo ? shuffle([...TEAMS])[0] : teamById(opt.team); sides = [mine, shuffle(rivals(mine))[0]];
+  const mine = demo ? shuffle([...TEAMS])[0] : foe ? foe[0] : teamById(opt.team); sides = foe || [mine, shuffle(rivals(mine))[0]];
   sim = new Sim({ home, away: rest.slice(0, 3), boosts: sides.map((x) => x.stat), difficulty: opt.difficulty, quarter: demo ? 180 : opt.quarter, demo: demo || watch }); }
   if (!demo || mode === 'title') court.setHome(sides[0]); // you always play on your own floor; online it is the host's
   const looks = on ? { 0: on.skins[0], 3: on.skins[1] } : demo ? {} : { 0: worn(opt.pick) };
@@ -75,7 +79,7 @@ function newSim(demo, on, watch = false) {
 function setMode(m) {
   if (m === 'pause') showGoals('pgoals');
   const cutaway = m === 'replay' || (mode === 'replay' && m === 'play'); // keep held keys through a replay
-  mode = m; $('lobby').hidden = true; for (const id of ['title', 'select', 'shop', 'hud', 'pause', 'replay', 'over']) $(id).hidden = !(id === m || (id === 'hud' && (m === 'play' || m === 'pause')) );
+  mode = m; document.body.classList.toggle('watching', watching); $('lobby').hidden = true; for (const id of ['title', 'select', 'shop', 'season', 'hud', 'pause', 'replay', 'over']) $(id).hidden = !(id === m || (id === 'hud' && (m === 'play' || m === 'pause')) );
   if (m === 'play') { $('hud').hidden = false; document.activeElement?.blur(); }
   const sel = posing(); figs.forEach((f) => (f.root.visible = !sel)); if (show) show.root.visible = sel;
   $('world').hidden = m !== 'play'; if (!cutaway) clearInput(); if (m === 'replay') document.activeElement?.blur(); size(); suspend(m === 'pause');
@@ -140,8 +144,8 @@ function renderShop(said) {
   if (shopping === 'players') return renderPlayers(said);
   const k = skinById(tryOn), has = purse.owned.includes(k.id), on = worn(opt.pick) === k.id, short = k.price - purse.coins, first = byId(opt.pick).name.split(' ')[0]; showCoins();
   $('sname').textContent = k.name; $('sblurb').textContent = said || (!has && short > 0 ? `${k.blurb} You need ${short} more coin${short === 1 ? '' : 's'}.` : k.blurb);
-  $('sbuy').textContent = on ? `${first} is wearing it` : has ? `Wear it on ${first}` : `Buy for ${k.price} coins`; $('sbuy').disabled = on || (!has && short > 0);
-  $('sgrid').querySelectorAll('button').forEach((b) => { const s = skinById(b.dataset.id), sel = s.id === k.id; b.setAttribute('aria-checked', sel); b.tabIndex = sel ? 0 : -1; b.querySelector('small').textContent = worn(opt.pick) === s.id ? 'Wearing' : purse.owned.includes(s.id) ? 'Owned' : `${s.price} coins`; });
+  $('sbuy').textContent = on ? `${first} is wearing it` : has ? `Wear it on ${first}` : k.prize ? 'Win a season to get it' : `Buy for ${k.price} coins`; $('sbuy').disabled = on || (!has && (k.prize || short > 0));
+  $('sgrid').querySelectorAll('button').forEach((b) => { const s = skinById(b.dataset.id), sel = s.id === k.id; b.setAttribute('aria-checked', sel); b.tabIndex = sel ? 0 : -1; b.querySelector('small').textContent = worn(opt.pick) === s.id ? 'Wearing' : purse.owned.includes(s.id) ? 'Owned' : s.prize ? 'Season prize' : `${s.price} coins`; });
   renderCard();
 }
 function openPlayers() { initAudio(); sfx.ui(); readPurse(); shopping = 'players'; if (STARS.some((s) => s.id === opt.pick)) tryP = opt.pick; setMode('shop'); drawShop(); renderShop(); }
@@ -173,8 +177,36 @@ document.querySelectorAll('fieldset button').forEach((b) => (b.onclick = () => {
 const toSelect = () => { leave(); newSim(true); setMode('select'); renderCard(); };
 const startGame = (watch = false) => { initAudio(); setMap(opt.map); newSim(false, null, watch); $('again').textContent = watch ? 'Watch another' : 'Play again'; $('again').disabled = false; setMode('play'); camX = 0; };
 $('play').onclick = () => { initAudio(); sfx.ui(); toSelect(); };
-$('start').onclick = () => { if (opt.foe === 'bot') startGame(); else if (opt.foe === 'watch') startGame(true); else if (opt.foe === 'friend') openLobby(); else findPlayer(!opt.met); }; $('again').onclick = () => { if (!net) startGame(watching); else if (net.role === 'host') hostStart(); else { net.send({ k: 'again' }); $('again').textContent = 'Asking for a rematch'; $('again').disabled = true; } }; $('change').onclick = $('quit').onclick = toSelect; $('resume').onclick = () => resume();
+$('start').onclick = () => { if (opt.foe === 'bot') startGame(); else if (opt.foe === 'watch') startGame(true); else if (opt.foe === 'season') openSeason(); else if (opt.foe === 'friend') openLobby(); else findPlayer(!opt.met); }; $('again').onclick = () => { if (seasonGame) openSeason(); else if (!net) startGame(watching); else if (net.role === 'host') hostStart(); else { net.send({ k: 'again' }); $('again').textContent = 'Asking for a rematch'; $('again').disabled = true; } }; $('change').onclick = $('quit').onclick = toSelect; $('resume').onclick = () => resume();
 const mute = () => { setMuted(!isMuted()); $('mute').textContent = `Sound: ${isMuted() ? 'off' : 'on'}`; }; $('mute').onclick = mute;
+
+// ---------- season ----------
+let season = null, titles = 0;
+try { const x = JSON.parse(localStorage.getItem('rimlight-season') || 'null'); season = loadSeason(x?.now, (id) => !!teamById(id)); titles = Number.isInteger(x?.titles) && x.titles > 0 ? x.titles : 0; } catch { /* nothing saved */ }
+const saveSeason = () => { try { localStorage.setItem('rimlight-season', JSON.stringify({ now: season, titles })); } catch { /* storage blocked */ } };
+const place4 = (n) => ['1st', '2nd', '3rd'][n - 1] || `${n}th`;
+function openSeason() { leave(); if (mode !== 'select') newSim(true); initAudio(); if (!season) { season = advance(newSeason(opt.team, rivals(teamById(opt.team)).map((t) => t.id))); saveSeason(); } setMode('season'); drawSeason(); }
+function drawSeason() {
+  const s = season, T = (i) => teamById(s.teams[i]), o = opponent(s), table = standings(s), at = table.findIndex((x) => x.i === 0) + 1, w = s.table[0], cups = titles ? ` Titles won: ${titles}.` : '';
+  $('sntitle').textContent = s.stage === 'season' ? 'Season' : s.champion === 0 ? 'Champions!' : 'Playoffs';
+  $('snlead').textContent = s.stage === 'season' ? `${T(0).name}: ${w.w} won, ${w.l} lost, ${place4(at)} of 9. Finish in the top 4 to reach the playoffs.${cups}` : s.champion === 0 ? `The ${T(0).name} won it all. The Champion skin is yours in the skin shop.${cups}` : o === null ? `${at > 4 ? `You finished ${place4(at)}, so you missed the playoffs.` : 'You were knocked out.'} The ${T(s.champion).name} won the title.${cups}` : s.stage === 'final' ? `This is the final. Win it for the trophy, 1000 coins and the Champion skin.${cups}` : `You finished ${place4(at)}. Win the semifinal to reach the final.${cups}`;
+  const el = (n, t, c) => { const e = document.createElement(n); if (t !== undefined) e.textContent = t; if (c) e.className = c; return e; }, head = el('tr'), rows = table.map((x, n) => { const r = el('tr', undefined, `${x.i === 0 ? 'u' : ''}${n === 4 ? ' sep' : ''}`); r.append(el('td', `${n + 1}. ${T(x.i).name}`), el('td', x.w), el('td', x.l), el('td', x.diff > 0 ? `+${x.diff}` : x.diff)); return r; });
+  head.append(el('th', 'Team'), el('th', 'Won'), el('th', 'Lost'), el('th', '+/-')); $('sntable').replaceChildren(head, ...rows);
+  const game = (g, name) => { const d = el('div', undefined, 'tie'); d.append(el('small', name)); for (const i of [g.a, g.b]) d.append(el('p', T(i).name, `${g.win === i ? 'won' : g.win !== null ? 'out' : ''}${i === 0 ? ' mine' : ''}`)); return d; };
+  $('sncup').hidden = s.stage === 'season'; $('sntable').parentNode.hidden = s.stage !== 'season'; $('sncup').replaceChildren(...(s.semis ? s.semis.map((g, n) => game(g, `Semifinal ${n + 1}`)) : []), ...(s.final ? [game(s.final, 'Final')] : []));
+  $('sngo').textContent = o === null ? `New season with ${teamById(opt.team).name}` : `${s.stage === 'season' ? `Game ${w.w + w.l + 1} of ${GAMES}` : s.stage === 'final' ? 'Final' : 'Semifinal'}: play ${T(o).name}`; $('snnew').hidden = o === null; $('snnew').textContent = 'Start over'; $('sngo').focus();
+}
+$('sngo').onclick = () => {
+  const o = opponent(season); if (o === null) { season = null; openSeason(); return; }
+  initAudio(); setMap(opt.map); newSim(false, null, false, [teamById(season.team), teamById(season.teams[o])]); $('again').disabled = false; setMode('play'); camX = 0;
+};
+$('snnew').onclick = () => { if ($('snnew').textContent === 'Start over') { $('snnew').textContent = 'Erase this season?'; return; } season = null; openSeason(); }; // two presses, so nobody loses a season by accident
+$('snback').onclick = () => toSelect();
+/** Saves your result. Returns a line about the prize when the season has just ended for you. */
+function seasonResult(margin) {
+  const coins = played(season, margin); if (coins) { readPurse(); purse.coins += coins; if (season.champion === 0) { titles++; if (!purse.owned.includes('champ')) purse.owned.push('champ'); } savePurse(); } saveSeason();
+  return !coins ? '' : season.champion === 0 ? `You won the title: ${coins} coins and the Champion skin!` : `Playoff prize: ${coins} coins.`;
+}
 
 // ---------- online ----------
 let net = null, me = 0, iPaused = false, theirs = null, outEv = [], sendT = 0, lastInput = '', shotDone = false;
@@ -211,7 +243,7 @@ function findPlayer(ask) {
     fail: (why) => { if (l !== net) return; net = null; clearTimeout(lookT); if (!posing()) toSelect(); findPlayer(true); $('ltitle').textContent = 'Play online'; $('lmsg').textContent = why; $('lfind').textContent = 'Find another player'; } })); l.find();
 }
 $('lfind').onclick = () => { opt.met = true; save(); sfx.ui(); findPlayer(); }; $('lbot').onclick = () => { leave(); opt.foe = 'bot'; startGame(); };
-const startText = () => { $('diff').hidden = opt.foe !== 'bot'; $('start').textContent = opt.foe === 'player' ? 'Find a player' : opt.foe === 'friend' ? (joinCode ? `Join game ${joinCode}` : 'Invite a friend') : opt.foe === 'watch' ? 'Watch a game' : 'Start game'; };
+const startText = () => { $('diff').hidden = opt.foe !== 'bot' && opt.foe !== 'season'; $('start').textContent = opt.foe === 'player' ? 'Find a player' : opt.foe === 'friend' ? (joinCode ? `Join game ${joinCode}` : 'Invite a friend') : opt.foe === 'watch' ? 'Watch a game' : opt.foe === 'season' ? (season && season.stage !== 'done' ? 'Continue season' : 'Start a season') : 'Start game'; };
 function connect(role, code) {
   leave(); initAudio(); $('lpick').hidden = true; $('lmsg').textContent = role === 'host' ? 'Setting up your game.' : 'Connecting to the other player.';
   const l = (net = new Link(role, {
@@ -242,12 +274,14 @@ document.addEventListener('fullscreenchange', () => { const on = !!document.full
 
 // ---------- input ----------
 const down = new Set(); let shootHeld = false; const edge = { shoot: false, pass: false, cross: false, swap: false };
-function clearInput() { down.clear(); shootHeld = false; for (const k in edge) edge[k] = false; }
+const stick = { x: 0, z: 0, run: false, id: null };
+function clearInput() { dropStick(); down.clear(); shootHeld = false; for (const k in edge) edge[k] = false; }
 addEventListener('keydown', (e) => {
+  if (touch && mode === 'play' && /^(Key[WASDER]|Space|Arrow|Shift)/.test(e.code)) { setTouch(false); size(); }
   if (e.metaKey || (e.ctrlKey && (mode !== 'play' || e.code === 'KeyR'))) return;
   if (e.code === 'KeyM' && !e.repeat && e.target.tagName !== 'INPUT') mute(); if (e.target.tagName === 'INPUT' && e.code !== 'Escape') return;
   if (mode === 'replay') { const go = /^(Escape|Space|Enter|KeyP)$/.test(e.code); if (go || /^(Key[WASDER]|Arrow|Shift)/.test(e.code)) e.preventDefault(); if (e.repeat) return; if (go) /^(Escape|KeyP)$/.test(e.code) ? endReplay() : nextClip(); else if (e.code === 'KeyF' && !e.ctrlKey) toggleFull(); else down.add(e.code); return; }
-  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (mode === 'play') pause(); else if (mode === 'shop') leaveShop(); else if (mode === 'pause') resume(); else if (!$('cbox').hidden) closeCode(); else if (!$('lobby').hidden) $('lback').click(); return; }
+  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (mode === 'play') pause(); else if (mode === 'shop') leaveShop(); else if (mode === 'season') toSelect(); else if (mode === 'pause') resume(); else if (!$('cbox').hidden) closeCode(); else if (!$('lobby').hidden) $('lback').click(); return; }
   if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey) toggleFull();
   if (mode !== 'play') return;
   if (/^(Key[WASDER]|Space|Arrow|Shift)/.test(e.code)) e.preventDefault();
@@ -255,11 +289,31 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { down.delete(e.code); if (e.code === 'KeyE') shootHeld = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
-addEventListener('mousedown', (e) => { if (mode !== 'play') return; e.preventDefault(); if (e.button === 2 || (e.button === 0 && e.ctrlKey)) { edge.shoot = true; shootHeld = true; } else if (e.button === 0) edge.pass = true; });
+let finger = false; addEventListener('pointerdown', (e) => { finger = e.pointerType === 'touch'; if (finger && !touch) { setTouch(true); size(); } }, true);
+addEventListener('mousedown', (e) => { if (mode !== 'play' || finger || e.target.closest?.('#stick,#btns,#tpause')) return; e.preventDefault(); if (e.button === 2 || (e.button === 0 && e.ctrlKey)) { edge.shoot = true; shootHeld = true; } else if (e.button === 0) edge.pass = true; });
 addEventListener('mouseup', (e) => { if (e.button === 2 || e.button === 0) shootHeld = false; });
 addEventListener('blur', () => { if (net || watching) clearInput(); else pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+// The stick starts wherever your thumb lands. Sixteen directions keep online messages small.
+function dropStick() { stick.x = stick.z = 0; stick.run = false; stick.id = null; $('ring').style.transform = $('nub').style.transform = ''; $('ring').classList.remove('run'); }
+{
+  const s = $('stick'), R = 52; let ox = 0, oy = 0;
+  const at = (e) => {
+    const dx = e.clientX - ox, dy = e.clientY - oy, d = Math.hypot(dx, dy), a = Math.round(Math.atan2(dy, dx) / (Math.PI / 8)) * (Math.PI / 8), go = d > 12, k = Math.min(1, R * 1.3 / (d || 1));
+    stick.x = go ? Math.round(Math.cos(a) * 100) / 100 : 0; stick.z = go ? Math.round(Math.sin(a) * 100) / 100 : 0; stick.run = d > R * 1.15;
+    $('nub').style.transform = `translate(${dx * k}px,${dy * k}px)`; $('ring').classList.toggle('run', stick.run);
+  };
+  s.addEventListener('pointerdown', (e) => {
+    if (mode !== 'play' || stick.id !== null) return; e.preventDefault(); try { s.setPointerCapture(e.pointerId); } catch { /* already lifted */ } stick.id = e.pointerId;
+    const b = s.getBoundingClientRect(), pad = R + 14, mx = b.left + b.width / 2, my = b.top + b.height / 2, wx = Math.max(0, b.width / 2 - pad), wy = Math.max(0, b.height / 2 - pad); ox = clamp(e.clientX, mx - wx, mx + wx); oy = clamp(e.clientY, my - wy, my + wy);
+    $('ring').style.transform = `translate(${ox - mx}px,${oy - my}px)`; at(e);
+  });
+  s.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) at(e); });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) s.addEventListener(n, (e) => { if (e.pointerId === stick.id) dropStick(); });
+  const press = (id, fn, up) => { const b = $(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (mode !== 'play') return; try { b.setPointerCapture(e.pointerId); } catch { /* already lifted */ } b.classList.add('on'); fn(); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, () => { b.classList.remove('on'); up?.(); }); };
+  press('tshoot', () => { edge.shoot = true; shootHeld = true; }, () => { shootHeld = false; }); press('tpass', () => { edge.pass = true; }); press('tcross', () => { edge.cross = true; }); $('tpause').onclick = () => pause();
+}
 function feed() {
-  const i = sim.inputs[me], k = (...c) => c.some((x) => down.has(x)); i.mx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'); i.mz = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'); i.sprint = k('ShiftLeft', 'ShiftRight'); i.shootHeld = shootHeld;
+  const i = sim.inputs[me], k = (...c) => c.some((x) => down.has(x)); i.mx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'); i.mz = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'); i.sprint = k('ShiftLeft', 'ShiftRight'); if (stick.x || stick.z) { i.mx = stick.x; i.mz = stick.z; i.sprint = stick.run; } i.shootHeld = shootHeld;
   if (me === 1) { // guest: send controls, with the shot timing seen on this screen
     const u = sim.users[1], e = Object.keys(edge).filter((x) => edge[x]), key = [i.mx, i.mz, +i.sprint, +shootHeld].join(); if (e.includes('shoot')) shotDone = false;
     if (key !== lastInput || e.length) { const t = u.state === 'shoot' && sim.ball.holder === u ? u.t : 0; if (!shootHeld && u.state === 'shoot') shotDone = true; net?.send({ k: 'in', i: [i.mx, i.mz, i.sprint, shootHeld], e, t }); lastInput = key; }
@@ -310,7 +364,7 @@ function events() {
       case 'whistle': sfx.whistle(); if (e.why) call(e.why); break; case 'buzzer': sfx.buzzer(); if (sim.phase !== 'over') call(e.q > 4 ? 'Still tied' : e.q === 4 ? 'Overtime' : e.q === 2 ? 'Halftime' : `End of Q${e.q}`); break;
       case 'tick': sfx.tick(); break;
       case 'shot': if (e.user && e.p.team === me && GR[e.grade]) { const [t, c] = GR[e.grade], g = $('grade'); g.textContent = e.contest > 0.45 ? `${t}, contested` : t; g.style.color = c; gradeT = 1.1; gradePos.set(e.p.x, e.p.y + e.p.d.h + 0.3, e.p.z); if (e.grade === 'perfect') sfx.perfect(); } break;
-      case 'score': { const us = e.team === me; e.kind === 'dunk' ? sfx.dunk() : sfx.swish(); sfx.cheer(us ? (e.kind === 'dunk' || e.pts >= 3 ? 1 : 0.6) : 0.2); const c = us ? '#f2b63c' : '#fbf3df'; if (e.pts > 3) call(`+${e.pts}`, c); else if (us && e.p.streak === 3) call(`${e.p.d.name.split(' ')[0]} is lit`, '#ffb52e'); else if (e.kind === 'dunk') call(us ? 'Slam!' : `${e.p.d.name.split(' ')[0]} dunks it`, c); else if (e.pts === 3) call(us ? 'From deep!' : `${e.p.d.name.split(' ')[0]} for three`, c); else call('+2', c); break; }
+      case 'score': { const us = e.team === me; e.kind === 'dunk' ? sfx.dunk() : sfx.swish(); sfx.cheer(us ? (e.kind === 'dunk' || e.pts >= 3 ? 1 : 0.6) : 0.2); const c = us ? '#f2b63c' : '#fbf3df'; if (e.pts > 3) call(`+${e.pts}`, c); else if (us && e.p.streak === 3) (sfx.fire(), call(`${e.p.d.name.split(' ')[0]} is on fire!`, '#ff8a2e')); else if (e.kind === 'dunk') call(us ? 'Slam!' : `${e.p.d.name.split(' ')[0]} dunks it`, c); else if (e.pts === 3) call(us ? 'From deep!' : `${e.p.d.name.split(' ')[0]} for three`, c); else call('+2', c); break; }
       case 'over': endT = 1.8; break;
     }
   }
@@ -326,6 +380,7 @@ function finish() {
   const [a, b] = sim.score; setMode('over'); $('res').textContent = (me ? b > a : a > b) ? 'You win' : 'You lose'; if (watching) $('res').textContent = `${sides[a > b ? 0 : 1].name} win`; const who = sides.map((s, i) => (sides[0].name === sides[1].name ? `${s.name} (${i === me ? 'you' : 'opponent'})` : s.name)); $('ressub').textContent = `${who[0]} ${a}, ${who[1]} ${b}${sim.q > 4 ? ' in overtime' : ''}`;
   const mine = opt.pick, won = me ? b > a : a > b, pay = reward({ points: me ? b : a, won, difficulty: opt.difficulty, online: !!net }); const done = []; if (!watching) { readPurse(); purse.coins += pay.total; done.push(...settle(purse, totals(sim.players, me, sim.score, { online: !!net, difficulty: opt.difficulty }))); savePurse(); }
   $('earn').textContent = watching ? 'Play a game yourself to earn coins.' : `You earned ${pay.total} coins: ${pay.finish} for finishing, ${pay.points} for points${pay.win ? `, ${pay.win} for the win` : ''}.${done.length ? ` Plus ${done.reduce((n, g) => n + g.coins, 0)} for challenges.` : ''} You now have ${purse.coins.toLocaleString('en-US')}.`;
+  if (seasonGame) { const prize = seasonResult(a - b); $('again').textContent = season.stage === 'done' ? 'See how it ended' : 'Back to the season'; if (prize) $('earn').textContent = `${prize} ${$('earn').textContent}`; }
   showGoals('ogoals', done);
   $('box').innerHTML = '<thead><tr><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG</th><th>3P</th></tr></thead><tbody>' + sim.players.map((p, i) => { const s = p.stats; return `<tr class="${i === 3 ? 'sep' : ''} ${p.team === me && p.d.id === mine ? 'u' : ''}"><td>${p.d.name}</td><td>${s.pts}</td><td>${s.reb}</td><td>${s.ast}</td><td>${s.stl}</td><td>${s.blk}</td><td>${s.fgm}/${s.fga}</td><td>${s.tpm}/${s.tpa}</td></tr>`; }).join('') + '</tbody>';
 }
@@ -340,10 +395,11 @@ function hud() {
   txt('clk', c < 10 ? c.toFixed(1) : `${Math.floor(Math.ceil(c) / 60)}:${String(Math.ceil(c) % 60).padStart(2, '0')}`); txt('qtr', sim.q > 4 ? 'OT' : `Q${sim.q}`);
   const s = Math.max(0, Math.ceil(sim.shotClock)); txt('sc', String(s)); $('sc').classList.toggle('low', s <= 5);
   document.querySelector('.t0').classList.toggle('poss', sim.poss === 0); document.querySelector('.t1').classList.toggle('poss', sim.poss === 1);
-  seen = u; txt('mename', u.d.name); $('stam').style.transform = `scaleX(${u.stamina})`;
+  seen = u; const lit = u.streak >= 3; txt('mename', lit && viewW < 760 ? u.d.name.split(' ')[0] : u.d.name); $('lit').hidden = !lit; $('stam').style.transform = `scaleX(${u.stamina})`;
   $('hint').hidden = callT > 0;
-  if (watching) { txt('hint', sim.phase === 'tip' ? `Tip-off in ${Math.max(1, Math.ceil(sim.phaseT))}` : 'You are watching. Esc pauses'); for (const id of ['tagme', 'meter', 'grade']) $(id).style.visibility = 'hidden'; return; }
-  txt('hint', sim.phase === 'tip' ? `Tip-off in ${Math.max(1, Math.ceil(sim.phaseT))}` : b.holder === u ? (sim.hoopDist(u) < 3.5 ? 'Press E to finish at the rim' : 'Hold E to shoot, release in the green. R passes') : sim.poss === me ? 'Get the ball' : 'E blocks, R steals, Space switches player');
+  if (watching) { txt('hint', sim.phase === 'tip' ? `Tip-off in ${Math.max(1, Math.ceil(sim.phaseT))}` : touch ? 'You are watching' : 'You are watching. Esc pauses'); for (const id of ['tagme', 'meter', 'grade']) $(id).style.visibility = 'hidden'; return; }
+  if (touch) { const o = sim.poss === me; txt('tshoot', o ? 'Shoot' : 'Block'); txt('tpass', o ? 'Pass' : 'Steal'); txt('tcross', o ? 'Crossover' : 'Switch'); }
+  txt('hint', sim.phase === 'tip' ? `Tip-off in ${Math.max(1, Math.ceil(sim.phaseT))}` : touch ? (b.holder === u ? (sim.hoopDist(u) < 3.5 ? 'Tap Shoot to finish' : 'Hold Shoot, let go in the green') : sim.poss === me ? 'Get the ball' : 'Stay in front of them') : b.holder === u ? (sim.hoopDist(u) < 3.5 ? 'Press E to finish at the rim' : 'Hold E to shoot, release in the green. R passes') : sim.poss === me ? 'Get the ball' : 'E blocks, R steals, Space switches player');
   place($('tagme'), u.x, u.y + u.d.h + 0.3, u.z); 
   const m = $('meter'), on = u.state === 'shoot' && !u.released && !(me && shotDone); m.style.visibility = on ? 'visible' : 'hidden';
   if (on) { const w = sim.window(u); place(m, u.x, u.y + u.d.h + 0.3, u.z); m.children[1].style.transform = `scaleX(${clamp(u.t / METER, 0, 1)})`; m.children[0].style.left = `${(IDEAL - w) / METER * 100}%`; m.children[0].style.width = `${2 * w / METER * 100}%`; }
@@ -355,7 +411,7 @@ function hud() {
 let camX = 0, camZ = 0, acc = 0, last = performance.now(), t = 0, slowFrames = 0; const STEP = 1 / 120, camP = new THREE.Vector3(0, 8, 16), look = new THREE.Vector3(0, 1, 0), wantP = new THREE.Vector3(), wantL = new THREE.Vector3(), ax = new THREE.Vector3(), q = new THREE.Quaternion();
 let prevMode = '';
 function camera(dt) {
-  const b = sim.ball, narrow = clamp(1.65 / cam.aspect, 1, 2.1);
+  const b = sim.ball, narrow = clamp(1.65 / cam.aspect, 1, touch && mode === 'play' ? 1.22 : 2.1);
   if (!posing() && cam.view) cam.clearViewOffset();
   if (mode === 'title') { const a = t * 0.05; wantP.set(Math.sin(a) * 9, 3.1, 14); wantL.set(b.x * 0.4, 2.6, -1); }
   else if (posing()) { // fit the player inside the empty space the layout leaves for them
@@ -378,6 +434,12 @@ function frame(now) {
 let bgLast = 0;
 setInterval(() => { const now = performance.now(); if (net?.role === 'host' && mode === 'play' && now - last > 250) { let d = Math.min((now - bgLast) / 1000, 1.1); while (d > 0.001) { tick(Math.min(d, 0.05)); d -= 0.05; } } bgLast = now; }, 33);
 function drawPlayers(list, b, at, dt) { list.forEach((p, i) => figs[i].update(p, { ball: b, hasBall: at.holder === p, phase: at.phase, defending: p.state === 'move' && at.holder && at.holder.team !== p.team && Math.hypot(at.holder.x - p.x, at.holder.z - p.z) < 3.6, catching: at.to === p }, Math.max(dt, 0.0001), t)); }
+/** Fire on the ball: small flames that rise, shrink and cool from yellow to red. */
+const HOT = ['#fff1a0', '#ffc23a', '#ff8a1f', '#f0401a'].map((c) => new THREE.Color(c)), embers = trail.map(() => ({ life: 0 })); let nextEmber = 0, emberT = 0;
+function flames(hot, b, dt) {
+  emberT -= dt; if (hot && emberT <= 0 && dt) { emberT = 0.022; const e = embers[nextEmber++ % embers.length], r = () => (Math.random() - 0.5) * 0.2; Object.assign(e, { life: 1, x: b.x + r(), y: b.y + 0.05 + r(), z: b.z + r(), size: 0.9 + Math.random() * 0.6 }); }
+  trail.forEach((m, i) => { const e = embers[i]; e.life = Math.max(0, e.life - dt * 2.7); e.y += dt * 1.1; m.visible = e.life > 0; if (!m.visible) return; m.position.set(e.x, e.y, e.z); m.scale.setScalar(e.size * (0.25 + e.life * 0.95)); m.material.opacity = 0.75 * e.life; m.material.color.copy(HOT[Math.min(3, Math.floor((1 - e.life) * 4))]); });
+}
 function rollBall(b, spin, dt) { ball.position.set(b.x, b.y, b.z); const v = Math.hypot(b.vx, b.vz); if (v > 0.1 && dt) { ax.set(b.vz / v, 0, -b.vx / v); q.setFromAxisAngle(ax, (spin ? -9 : v * 2.2) * dt); ball.quaternion.premultiply(q); } }
 function tick(dt) {
   const paused = mode === 'pause'; if (!paused) t += dt; slow = Math.max(0, slow - dt); gradeT = Math.max(0, gradeT - dt); callT = Math.max(0, callT - dt); const g = paused ? 0 : dt * (slow > 0 ? 0.38 : 1);
@@ -397,7 +459,7 @@ function tick(dt) {
     rollBall(b, b.state === 'shot', g);
     const usr = mode === 'play' ? sim.users[me] : null; ring.visible = !!usr; if (usr) { ring.position.set(usr.x, 0.03, usr.z); }
     const pt = usr && b.holder === usr ? sim.passTarget(usr, sim.inputs[me].mx, sim.inputs[me].mz) : null; passRing.visible = !!pt; if (pt) passRing.position.set(pt.x, 0.03, pt.z);
-    const hot = b.shot && b.shot.p.streak >= 3; if (!paused) { trailPts.unshift([b.x, b.y, b.z]); trailPts.length = Math.min(trailPts.length, 34); } trail.forEach((m, i) => { const p = trailPts[i * 2 + 1]; m.visible = !!(hot && p); if (p) m.position.set(...p); });
+    const hot = ((b.shot?.p || b.holder)?.streak || 0) >= 3; if (!paused) { trailPts.unshift([b.x, b.y, b.z]); trailPts.length = Math.min(trailPts.length, 34); } flames(hot, b, paused ? 0 : dt);
   }
   court.update(t, paused ? 0 : dt); camera(dt); if (mode === 'play') hud(); renderer.render(scene, cam);
 }

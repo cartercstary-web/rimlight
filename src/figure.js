@@ -25,6 +25,7 @@ const jerseyTex = (kind, team) => canvas(512, 256, (g) => {
   if (kind === 'checker') for (let y = 0; y < 8; y++) for (let i = y % 2; i < 16; i += 2) g.fillRect(i * 32, y * 32, 32, 32);
   if (kind === 'zigzag') { g.lineWidth = 11; for (let y = 14; y < 290; y += 46) { g.beginPath(); for (let i = 0; i <= 16; i++) g.lineTo(i * 32, y + (i % 2 ? 22 : -8)); g.stroke(); } }
   if (kind === 'swirl') { g.lineWidth = 9; for (let i = 0; i < 8; i++) { g.beginPath(); for (let t = 0; t < 15; t += 0.2) g.lineTo(32 + (i % 4) * 128 + (i > 3 ? 64 : 0) + Math.cos(t) * t * 3.1, (i > 3 ? 192 : 64) + Math.sin(t) * t * 3.1); g.stroke(); } }
+  if (kind === 'champ') { g.fillStyle = '#ffcf4a'; g.fillRect(0, 196, 512, 34); for (let i = 0; i < 16; i++) { g.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, q = k % 2 ? 9 : 22; g.lineTo(16 + i * 32 + Math.cos(a) * q * 0.62, (i % 2 ? 44 : 150) + Math.sin(a) * q * 0.62); } g.fill(); } }
   if (kind === 'pin') for (let x = 0; x < 512; x += 32) g.fillRect(x, 0, 4, 256);
   if (kind === 'camo') for (let i = 0; i < 46; i++) { g.globalAlpha = 0.3 + r() * 0.35; g.beginPath(); const x = r() * 512, y = r() * 256; for (let j = 0; j < 4; j++) g.ellipse(x + r() * 40, y + r() * 26, 14 + r() * 20, 8 + r() * 12, r() * 3, 0, 7); g.fill(); }
   if (kind === 'bolt') for (let x = 0; x < 512; x += 128) poly([[x + 70, 10], [x + 22, 140], [x + 56, 140], [x + 34, 246], [x + 104, 108], [x + 68, 108], [x + 98, 10]]);
