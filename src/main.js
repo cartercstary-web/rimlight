@@ -75,7 +75,7 @@ function newSim(demo, on, watch = false, foe = null) {
   const rest = shuffle(ROSTER.map((p) => p.id).filter((id) => demo || id !== opt.pick)), home = demo ? rest.splice(0, 3) : [opt.pick, ...rest.splice(0, 2)];
   if (on) { sides = on.sides; sim = new Sim({ home: on.home, away: on.away, boosts: sides.map((x) => x.stat), quarter: on.quarter, online: true }); } else {
   const mine = demo ? shuffle([...TEAMS])[0] : foe ? foe[0] : teamById(opt.team); sides = foe || [mine, shuffle(rivals(mine))[0]];
-  sim = new Sim({ home, away: rest.slice(0, 3), boosts: sides.map((x) => x.stat), difficulty: opt.difficulty, quarter: demo ? 180 : opt.quarter, demo: demo || watch }); }
+  sim = new Sim({ home, away: rest.slice(0, 3), boosts: sides.map((x) => x.stat), difficulty: opt.difficulty, quarter: demo ? 180 : opt.quarter, demo: demo || watch, elite: true }); }
   if (!demo || mode === 'title') court.setHome(sides[0]); // you always play on your own floor; online it is the host's
   const looks = on ? { 0: on.skins[0], 3: on.skins[1] } : demo ? {} : { 0: worn(opt.pick) };
   figs = sim.players.map((p, i) => { const f = new Figure(p.d, sides[p.team], looks[i]); scene.add(f.root); return f; }); trailPts = []; slow = 0; acc = 0; rec = new Recorder(); autoAt = -99; rp = null;

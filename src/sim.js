@@ -14,12 +14,16 @@ export const DIFF = {
   legend: { speed: 1.02, lag: 0.12, contest: 0.92, steal: 1.1, aim: 1.25 },
 };
 
+// Your computer teammates in solo games: top skills, quick feet and quick thinking.
+export const ELITE = { speed: 1.12, lag: 0.03, contest: 1.6, steal: 3, aim: 1.6 };
+const starred = (d) => ({ ...d, r: Object.fromEntries(Object.keys(d.r).map((k) => [k, Math.max(99, d.r[k])])) });
+
 export class Sim {
-  constructor({ home, away, difficulty = 'pro', quarter = 60, demo = false, online = false, boosts = [], rng = Math.random }) {
-    this.rng = rng; this.demo = demo; this.online = online; this.quarterLen = quarter;
+  constructor({ home, away, difficulty = 'pro', quarter = 60, demo = false, online = false, boosts = [], elite = false, rng = Math.random }) {
+    this.rng = rng; this.elite = elite && !online && !demo; this.demo = demo; this.online = online; this.quarterLen = quarter;
     this.diff = [demo ? DIFF.pro : DIFF.pro, DIFF[difficulty]];
     this.players = [];
-    [home, away].forEach((ids, team) => ids.forEach((id, idx) => this.players.push(this.makePlayer(boosted(byId(id), boosts[team]), team, idx))));
+    [home, away].forEach((ids, team) => ids.forEach((id, idx) => this.players.push(this.makePlayer(this.elite && !team && idx ? starred(boosted(byId(id), boosts[team])) : boosted(byId(id), boosts[team]), team, idx))));
     this.sure = [0, 1].map((t) => this.players.some((p) => p.team === t && p.d.neverMiss)); // Admin's whole team never misses
     this.score = [0, 0]; this.q = 1; this.clock = quarter; this.shotClock = 24;
     this.events = []; this.time = 0; this.poss = 0; this.byQ = [[], []];
@@ -38,6 +42,7 @@ export class Sim {
   get user() { return this.users[0]; }
   get input() { return this.inputs[0]; }
   isUser(p) { return this.users[p.team] === p; }
+  skill(p) { return this.elite && p.team === 0 ? ELITE : this.diff[p.team]; }
   emit(type, o = {}) { this.events.push({ type, ...o }); }
   dir(team) { return team === 0 ? 1 : -1; }
   hoopX(team) { return this.dir(team) * HOOP_X; }
@@ -275,7 +280,7 @@ export class Sim {
     return n;
   }
   aiHandler(p, dt) {
-    const a = p.ai, d = this.hoopDist(p), hx = this.hoopX(p.team), D = this.diff[p.team];
+    const a = p.ai, d = this.hoopDist(p), hx = this.hoopX(p.team), D = this.skill(p);
     if (p.state !== 'move') return this.move(p, 0, 0, false, dt);
     a.t -= dt; a.modeT -= dt;
     if (this.phase === 'live' && a.t <= 0) {
@@ -309,9 +314,10 @@ export class Sim {
     this.go(p, a.tx, a.tz, false, dt, D.speed * 0.8);
   }
   aiOffBall(p, dt) {
-    const a = p.ai, D = this.diff[p.team], bp = this.ball.pass;
+    const a = p.ai, D = this.skill(p), bp = this.ball.pass;
     if (bp && bp.to === p) return this.go(p, bp.tx, bp.tz, true, dt);
     a.spotT -= dt;
+    if (D === ELITE) return this.getOpen(p, dt);
     if (a.spotT <= 0) {
       if (this.rng() < 0.24 && this.hoopDist(p) < 8.5) { a.tx = this.hoopX(p.team) - this.dir(p.team) * 1.3; a.tz = p.z > 0 ? 0.9 : -0.9; a.spotT = 1.6; }
       else {
@@ -328,8 +334,29 @@ export class Sim {
     const far = hyp(a.tx - p.x, a.tz - p.z) > 5;
     this.go(p, a.tx, a.tz, far && p.stamina > 0.35, dt, D.speed * (far ? 1 : 0.9));
   }
+  // Always moving to wherever a pass would hurt most: an open lane to the hoop, or an open shot.
+  getOpen(p, dt) {
+    const a = p.ai, h = this.ball.holder, near = (x, z) => Math.min(...this.foes(p).map((o) => hyp(o.x - x, o.z - z)));
+    p.stamina = Math.max(p.stamina, 0.6);
+    if (a.spotT <= 0) {
+      a.spotT = 0.3; const hx = this.hoopX(p.team), dir = this.dir(p.team), spots = [0, 1, 2, 3, 4].map((i) => this.spot(p, i)).concat([[hx - dir * 1.3, 0.8], [hx - dir * 1.3, -0.8], [hx - dir * 4, 2.4], [hx - dir * 4, -2.4]]);
+      let best = -99;
+      spots.forEach(([x, z], i) => {
+        let v = Math.min(3, near(x, z)) * 1.4 - hyp(x - p.x, z - p.z) * 0.22 + (i > 6 ? 0 : i > 4 ? 1.5 : 1) + (i === a.at ? 0.5 : 0);
+        for (const q of this.mates(p)) { const qx = q === h ? q.x : q.ai.tx, qz = q === h ? q.z : q.ai.tz; v -= Math.max(0, 3.4 - hyp(x - qx, z - qz)) * 1.6; }
+        if (h && h !== p && h.team === p.team) v -= this.laneBlocked(h, x, z, 0.8) * 1.3;
+        if (v > best) { best = v; a.want = i; a.tx = x; a.tz = z; }
+      });
+      a.at = a.want;
+    }
+    this.go(p, a.tx, a.tz, true, dt, ELITE.speed);
+  }
   aiDefend(p, dt) {
-    const a = p.ai, D = this.diff[p.team], b = this.ball, own = this.hoopX(1 - p.team), h = b.holder;
+    const a = p.ai, D = this.skill(p), b = this.ball, own = this.hoopX(1 - p.team), h = b.holder;
+    if (D === ELITE) { // jumps into the way of a pass when it can get there first
+      p.stamina = Math.max(p.stamina, 0.6); const ps = b.pass;
+      if (ps && ps.from.team !== p.team) for (let k = 1; k < 7; k++) { const t = (ps.T - ps.t) * k / 6, x = b.x + b.vx * t, z = b.z + b.vz * t; if (t > 0 && hyp(x - p.x, z - p.z) - 0.6 < t * 6) return this.go(p, x, z, true, dt, 1.2); }
+    }
     let man = this.players[(1 - p.team) * 3 + p.idx];
     const mark = h && this.players[p.team * 3 + h.idx];
     if (h && man !== h && mark && this.hoopDist(h) < 5.5) { // help defence
@@ -348,7 +375,7 @@ export class Sim {
     const k = Math.min(1, dt / D.lag); a.dx = lerp(a.dx ?? tx, tx, k); a.dz = lerp(a.dz ?? tz, tz, k);
     const d = hyp(man.x - p.x, man.z - p.z);
     if (onBall && ['shoot', 'layup', 'dunk'].includes(man.state) && !man.released) {
-      if (!a.jumped) { a.jumped = true; a.react = this.rng() < D.contest * (man.state === 'shoot' ? 0.75 : 0.62) ? 0.1 + this.rng() * 0.32 : 9; }
+      if (!a.jumped) { a.jumped = true; a.react = this.rng() < D.contest * (man.state === 'shoot' ? 0.75 : 0.62) ? (D === ELITE ? 0.14 + this.rng() * 0.08 : 0.1 + this.rng() * 0.32) : 9; }
       a.react -= dt; if (a.react <= 0 && d < 2.3) { this.jump(p); a.react = 9; }
     } else a.jumped = false;
     if (onBall && d < 1.4 && this.rng() < dt * 0.2 * D.steal * (0.3 + 0.01 * p.d.r.def)) this.trySteal(p);
@@ -361,12 +388,12 @@ export class Sim {
     return [clamp(b.x + b.vx * Math.min(t, 1.2), -HL + 0.3, HL - 0.3), clamp(b.z + b.vz * Math.min(t, 1.2), -HW + 0.3, HW - 0.3), t];
   }
   aiLoose(p, dt) {
-    const [lx, lz, t] = this.landing(), b = this.ball, D = this.diff[p.team];
+    const [lx, lz, t] = this.landing(), b = this.ball, D = this.skill(p);
     const rank = this.players.filter((q) => q.team === p.team).sort((a, c) => hyp(a.x - lx, a.z - lz) - a.d.r.reb * 0.015 - hyp(c.x - lx, c.z - lz) + c.d.r.reb * 0.015).indexOf(p);
     const s = b.state === 'shot';
     if (rank === 0 || (rank === 1 && s)) {
       const j = s ? (p.idx - 1) * 0.9 : 0; this.go(p, lx, lz + j + (rank ? 0.9 : 0), true, dt, D.speed);
-      if (!s && b.vy < 0 && b.y > 2.1 && b.y < 3.1 && hyp(b.x - p.x, b.z - p.z) < 1.1 && this.rng() < dt * 9) this.jump(p);
+      if (!s && b.vy < 0 && b.y > 2.1 && b.y < 3.1 && hyp(b.x - p.x, b.z - p.z) < 1.1 && this.rng() < dt * (D === ELITE ? 40 : 9)) this.jump(p);
     } else if (this.poss === p.team) this.aiOffBall(p, dt);
     else this.aiDefend(p, dt);
   }
@@ -417,7 +444,7 @@ export class Sim {
             if (p.tap && p.t >= IDEAL) this.releaseJumper(p);
           } else {
             const w = this.window(p);
-            if (p.ai.err === null) { const r = this.rng(), A = this.diff[p.team].aim; p.ai.err = r < 0.13 * A ? 0 : r < 0.62 * A ? w * 1.7 : (this.rng() < 0.5 ? -1 : 1) * w * 2.8; }
+            if (p.ai.err === null) { const r = this.rng(), A = this.skill(p).aim; p.ai.err = r < 0.13 * A ? 0 : r < 0.62 * A ? w * 1.7 : (this.rng() < 0.5 ? -1 : 1) * w * 2.8; }
             if (p.t >= IDEAL + p.ai.err) this.releaseJumper(p);
           }
           if (!p.released && p.t >= (this.online && p.team === 1 ? 1 : METER)) this.releaseJumper(p, METER);
