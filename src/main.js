@@ -233,8 +233,12 @@ let camX = 0, camZ = 0, acc = 0, last = performance.now(), t = 0, slowFrames = 0
 let prevMode = '';
 function camera(dt) {
   const b = sim.ball, narrow = clamp(1.65 / cam.aspect, 1, 2.1);
+  if (mode !== 'select' && cam.view) cam.clearViewOffset();
   if (mode === 'title') { const a = t * 0.05; wantP.set(Math.sin(a) * 9, 3.1, 14); wantL.set(b.x * 0.4, 2.6, -1); }
-  else if (mode === 'select') { const off = cam.aspect > 1 ? -0.25 : -0.3; wantP.set(off, 1.5, 6.1); wantL.set(off, 0.88, 0); }
+  else if (mode === 'select') { // fit the player inside the empty space the layout leaves for them
+    const s = $('stage').getBoundingClientRect(), T = 2 * Math.tan(cam.fov * Math.PI / 360), d = Math.max(2.75 * innerHeight / (T * Math.max(s.height, 60)), 1.9 * innerHeight / (T * Math.max(s.width, 60)));
+    wantP.set(0, 1.12, d); wantL.set(0, 1.12, 0); cam.setViewOffset(innerWidth, innerHeight, innerWidth / 2 - (s.left + s.width / 2), innerHeight / 2 - (s.top + s.height / 2), innerWidth, innerHeight);
+  }
   else { const tx = clamp(b.x + sim.dir(sim.poss) * 1.6, -8.4, 8.4); camX += (tx - camX) * Math.min(1, dt * 2.6); camZ += (clamp(b.z, -5, 5) * 0.16 - camZ) * Math.min(1, dt * 2); wantP.set(camX * 0.86, 9.7 * narrow, camZ + 19.8 * narrow); wantL.set(camX, 1.15, camZ - 0.7); }
   const k = prevMode !== mode && (mode === 'select' || prevMode === 'select' || prevMode === '') ? 1 : Math.min(1, dt * 7); prevMode = mode;
   camP.lerp(wantP, k); look.lerp(wantL, k); cam.position.copy(camP); if (shake > 0) { shake -= dt; const s = Math.max(0, shake) * 0.35; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; } cam.lookAt(look);
