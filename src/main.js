@@ -7,7 +7,7 @@ import { Sim, METER, IDEAL, HOOP_X } from './sim.js';
 import { checkCode } from './unlock.js';
 import { Link, cleanCode } from './net.js';
 import { snapshot, receive, follow, applyInput, packEvent } from './sync.js';
-import { buildCourt } from './court.js';
+import { buildCourt, MAPS } from './court.js';
 import { Figure, makeBall } from './figure.js';
 import { initAudio, sfx, setMuted, isMuted, suspend } from './audio.js';
 
@@ -16,7 +16,7 @@ const KEYS = [['W A S D', 'Move'], ['E', 'Shoot. Hold, then let go in the green.
 document.querySelector('.keys').innerHTML = KEYS.map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join('');
 
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('rimlight') || '{}'); } catch { /* storage blocked */ }
-const opt = { difficulty: ['rookie', 'pro', 'legend'].includes(saved.difficulty) ? saved.difficulty : 'rookie', quarter: [60, 120, 180].includes(saved.quarter) ? saved.quarter : 60, pick: ROSTER.some((p) => p.id === saved.pick) ? saved.pick : 'rook', team: teamById(saved.team) ? saved.team : 'tide' };
+const opt = { difficulty: ['rookie', 'pro', 'legend'].includes(saved.difficulty) ? saved.difficulty : 'rookie', quarter: [60, 120, 180].includes(saved.quarter) ? saved.quarter : 60, pick: ROSTER.some((p) => p.id === saved.pick) ? saved.pick : 'rook', team: teamById(saved.team) ? saved.team : 'tide', map: Object.hasOwn(MAPS, saved.map) ? saved.map : 'rooftop' };
 let sides = [TEAMS[0], TEAMS[1]];
 const save = () => { try { localStorage.setItem('rimlight', JSON.stringify(opt)); } catch { /* storage blocked */ } };
 
@@ -26,7 +26,9 @@ try { renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, pow
 catch (e) { $('title').querySelector('p').textContent = 'This game needs WebGL. Turn on hardware acceleration in your browser settings, then reload.'; $('play').hidden = true; throw e; }
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(36, 1, 0.1, 400);
-const court = buildCourt(scene), ball = makeBall(); scene.add(ball);
+let court = buildCourt(scene, opt.map), mapId = opt.map;
+function setMap(id) { if (id === mapId || !Object.hasOwn(MAPS, id)) return; court.dispose(); court = buildCourt(scene, (mapId = id)); }
+const ball = makeBall(); scene.add(ball);
 const ringM = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.95, depthWrite: false }), ring = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.6, 40), ringM); ring.rotation.x = -Math.PI / 2; scene.add(ring);
 const passRing = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.41, 32), new THREE.MeshBasicMaterial({ color: '#fff8e6', transparent: true, opacity: 0.8, depthWrite: false })); passRing.rotation.x = -Math.PI / 2; scene.add(passRing);
 const trail = Array.from({ length: 16 }, (_, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.115 * (1 - i / 18), 10, 8), new THREE.MeshBasicMaterial({ color: '#ffb52e', transparent: true, opacity: 0.4 * (1 - i / 16), depthWrite: false })); m.visible = false; scene.add(m); return m; });
@@ -64,6 +66,7 @@ function setMode(m) {
 
 // ---------- player select ----------
 function renderCard() {
+  setMap(opt.map);
   const tm = teamById(opt.team), d = boosted(byId(opt.pick), tm.stat), r = d.r;
   $('card').innerHTML = `<div class="role">${d.role}, "${d.tag}"</div><h2>${d.name}</h2><p>${d.blurb}</p>` + [['Three', r.three], ['Mid-range', r.mid], ['Finishing', r.fin], ['Speed', r.spd], ['Handles', r.hnd], ['Defense', r.def], ['Rebounds', r.reb]].map(([n, v]) => `<div class="rt"><span>${n}</span><i style="--v:${v}%;--c:${v >= 85 ? '#3ddc84' : v >= 60 ? 'var(--gold)' : '#e2694d'}"></i><b>${v}</b></div>`).join('');
   document.querySelectorAll('#roster button[data-id]').forEach((b) => { const on = b.dataset.id === opt.pick; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
@@ -104,7 +107,7 @@ $('anyteam').onclick = () => { opt.team = shuffle(TEAMS.filter((x) => x.id !== o
 for (const id of ['roster', 'teams']) $(id).addEventListener('keydown', (e) => { const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!k) return; e.preventDefault(); const c = [...$(id).querySelectorAll('[data-id]')], b = c[(c.findIndex((x) => x.getAttribute('aria-checked') === 'true') + k + c.length) % c.length]; b.click(); b.focus(); });
 document.querySelectorAll('fieldset button').forEach((b) => (b.onclick = () => { const k = b.parentElement.dataset.k; opt[k] = k === 'quarter' ? +b.dataset.v : b.dataset.v; sfx.ui(); save(); renderCard(); }));
 const toSelect = () => { leave(); newSim(true); setMode('select'); renderCard(); };
-const startGame = () => { initAudio(); newSim(false); setMode('play'); camX = 0; };
+const startGame = () => { initAudio(); setMap(opt.map); newSim(false); setMode('play'); camX = 0; };
 $('play').onclick = () => { initAudio(); sfx.ui(); toSelect(); };
 $('start').onclick = startGame; $('again').onclick = () => { if (!net) startGame(); else if (net.role === 'host') hostStart(); else { net.send({ k: 'again' }); $('again').textContent = 'Asking the host'; $('again').disabled = true; } }; $('change').onclick = $('quit').onclick = toSelect; $('resume').onclick = () => resume();
 const mute = () => { setMuted(!isMuted()); $('mute').textContent = `Sound: ${isMuted() ? 'off' : 'on'}`; }; $('mute').onclick = mute;
@@ -119,8 +122,8 @@ function begin(o) { if (joinCode) { joinCode = ''; $('online').textContent = 'Pl
 function hostStart() { // the host picks squads and settles jersey colours, then tells the guest
   const a = kit(opt.team), alt = colorGap(a, kit(theirs.team)) < 100; let tb = theirs.team; if (alt && colorGap(a, kit(tb, true)) < 100) tb = shuffle(rivals(a))[0].id;
   const useAlt = alt && tb === theirs.team, rest = shuffle(ROSTER.map((p) => p.id).filter((x) => x !== opt.pick && x !== theirs.pick));
-  const m = { k: 'go', home: [opt.pick, ...rest.splice(0, 2)], away: [theirs.pick, ...rest.splice(0, 2)], ta: opt.team, tb, alt: useAlt, quarter: opt.quarter };
-  net.send(m); begin({ home: m.home, away: m.away, sides: [a, kit(tb, useAlt)], quarter: opt.quarter });
+  const m = { k: 'go', home: [opt.pick, ...rest.splice(0, 2)], away: [theirs.pick, ...rest.splice(0, 2)], ta: opt.team, tb, alt: useAlt, quarter: opt.quarter, map: opt.map };
+  net.send(m); setMap(opt.map); begin({ home: m.home, away: m.away, sides: [a, kit(tb, useAlt)], quarter: opt.quarter });
 }
 const squad = (a) => Array.isArray(a) && a.length === 3 && a.every((x) => byId(x));
 function onMessage(m) {
@@ -130,7 +133,7 @@ function onMessage(m) {
     if (m.k === 'hi' && !theirs) { theirs = { pick: byId(m.pick) ? m.pick : 'rook', team: teamById(m.team) ? m.team : 'tide' }; hostStart(); }
     else if (m.k === 'in' && mode === 'play') applyInput(sim, m);
     else if (m.k === 'again' && mode === 'over') hostStart();
-  } else if (m.k === 'go' && squad(m.home) && squad(m.away)) { me = 1; begin({ home: m.home, away: m.away, sides: [kit(m.ta), kit(m.tb, !!m.alt)], quarter: [60, 120, 180].includes(m.quarter) ? m.quarter : 60 }); }
+  } else if (m.k === 'go' && squad(m.home) && squad(m.away)) { me = 1; setMap(m.map); begin({ home: m.home, away: m.away, sides: [kit(m.ta), kit(m.tb, !!m.alt)], quarter: [60, 120, 180].includes(m.quarter) ? m.quarter : 60 }); }
   else if (m.k === 's' && (mode === 'play' || mode === 'over')) receive(sim, m);
 }
 function connect(role, code) {
@@ -212,7 +215,7 @@ function events() {
 }
 let endT = 0;
 function finish() {
-  const [a, b] = sim.score; setMode('over'); $('res').textContent = (me ? b > a : a > b) ? 'You win' : 'You lose'; $('ressub').textContent = `${sides[0].name} ${a}, ${sides[1].name} ${b}${sim.q > 4 ? ' in overtime' : ''}`;
+  const [a, b] = sim.score; setMode('over'); $('res').textContent = (me ? b > a : a > b) ? 'You win' : 'You lose'; const who = sides.map((s, i) => (sides[0].name === sides[1].name ? `${s.name} (${i === me ? 'you' : 'opponent'})` : s.name)); $('ressub').textContent = `${who[0]} ${a}, ${who[1]} ${b}${sim.q > 4 ? ' in overtime' : ''}`;
   const mine = opt.pick;
   $('box').innerHTML = '<thead><tr><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG</th><th>3P</th></tr></thead><tbody>' + sim.players.map((p, i) => { const s = p.stats; return `<tr class="${i === 3 ? 'sep' : ''} ${p.team === me && p.d.id === mine ? 'u' : ''}"><td>${p.d.name}</td><td>${s.pts}</td><td>${s.reb}</td><td>${s.ast}</td><td>${s.stl}</td><td>${s.blk}</td><td>${s.fgm}/${s.fga}</td><td>${s.tpm}/${s.tpa}</td></tr>`; }).join('') + '</tbody>';
 }

@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <script>/* invite links sent before the website existed */ if (new URLSearchParams(location.search).get('join')) location.replace('/play/' + location.search);</script>
 <title>Rimlight: free 3-on-3 basketball in your browser</title>
-<meta name="description" content="Play three-on-three rooftop basketball free in your browser. Eight players, 30 teams, solo or online with a friend. No download, no account.">
-<meta property="og:title" content="Rimlight: free 3-on-3 basketball in your browser"><meta property="og:description" content="Eight players, 30 teams, solo or online with a friend. No download, no account.">
+<meta name="description" content="Play three-on-three basketball free in your browser. Eight players, 30 teams, four maps, solo or online with a friend. No download, no account.">
+<meta property="og:title" content="Rimlight: free 3-on-3 basketball in your browser"><meta property="og:description" content="Eight players, 30 teams, four maps, solo or online with a friend. No download, no account.">
 <meta property="og:type" content="website"><meta property="og:url" content="https://rimlight-smoky.vercel.app/"><meta property="og:image" content="https://rimlight-smoky.vercel.app/share.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/src/site.css">
 </head>
@@ -13,12 +13,12 @@
 <header><a class="logo" href="/">Rimlight</a><nav><a href="#players">Players</a><a href="#teams">Teams</a><a href="#controls">Controls</a><a href="#friend">Play a friend</a></nav><a class="btn small" href="/play/">Play</a></header>
 <main>
   <section class="hero">
-    <h1>Rooftop basketball, right in your browser</h1>
-    <div class="pitch"><p>Pick a player, pick a team and run a full game of three-on-three. It's free, with nothing to download and no account to make.</p>
+    <h1>Street basketball, right in your browser</h1>
+    <div class="pitch"><p>Pick a player, a team and a map, then run a full game of three-on-three. It's free, with nothing to download and no account to make.</p>
       <div class="acts"><a class="btn" href="/play/">Play now</a><button class="btn line" id="share">Copy link to share</button></div>
       <p class="touch">Rimlight needs a keyboard, so open this page on a computer to play.</p></div>
   </section>
-  <figure class="court"><canvas id="live" role="img" aria-label="A live game of Rimlight, played by the computer"></canvas><figcaption><b id="lscore"></b><span>A real game, happening now. The computer is playing both sides.</span></figcaption></figure>
+  <figure class="court"><canvas id="live" role="img" aria-label="A live game of Rimlight, played by the computer"></canvas><figcaption><b id="lscore"></b><span>The computer is playing both sides on one of four maps: Rooftop, Beach, Gym or Snow.</span></figcaption></figure>
   <section id="players"><h2>Eight players, eight ways to score</h2><div class="squad" id="squad"></div></section>
   <section id="teams"><div class="wrap"><h2>Thirty teams to play for</h2><p>Each one has its own jersey and lifts one skill for your whole squad.</p></div><div class="wall" id="wall"></div></section>
   <section id="controls"><h2>Learn it in a minute</h2>

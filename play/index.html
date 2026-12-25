@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rimlight: rooftop 3-on-3 basketball</title>
-<meta name="description" content="A 3-on-3 rooftop basketball game in your browser. Pick a player, move with WASD, press E to shoot.">
+<title>Rimlight: 3-on-3 basketball</title>
+<meta name="description" content="A 3-on-3 basketball game in your browser. Pick a player, move with WASD, press E to shoot.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 </head>
 <body>
@@ -12,10 +12,10 @@
 <main id="ui">
   <section id="title" class="screen">
     <h1>Rimlight</h1>
-    <div class="under"><p>Three-on-three basketball on a city rooftop. Pick your team, pick your player, call your shot.</p><div class="row"><button class="go" id="play">Play</button><button class="full">Full screen</button><button id="code">Enter player code</button></div></div>
+    <div class="under"><p>Three-on-three basketball on four maps. Pick your team, pick your player, call your shot.</p><div class="row"><button class="go" id="play">Play</button><button class="full">Full screen</button><button id="code">Enter player code</button></div></div>
   </section>
   <section id="select" class="screen" hidden>
-    <div id="card"></div><div id="stage"></div>
+    <div id="card"></div><div id="mid"><div id="stage"></div><fieldset id="maps" data-k="map"><legend>Map</legend><button data-v="rooftop">Rooftop</button><button data-v="beach">Beach</button><button data-v="gym">Gym</button><button data-v="snow">Snow</button></fieldset></div>
     <div id="teambox"><h3 id="tname"></h3><p id="tperk"></p><div id="teams" role="radiogroup" aria-label="Choose your team"></div><button id="anyteam">Random team</button></div>
     <div id="bottom">
       <div id="roster" role="radiogroup" aria-label="Choose your player"></div>
@@ -29,7 +29,7 @@
   <section id="cbox" class="screen modal" hidden><div class="panel"><h2>Player code</h2><form id="cform"><label for="cin">Type your code to unlock the hidden player</label><div class="row"><input id="cin" maxlength="20" autocomplete="off" spellcheck="false"><button class="go">Unlock</button><button type="button" id="cback">Back</button></div><p id="cmsg" role="status"></p></form></div></section>
   <section id="lobby" class="screen modal" hidden><div class="panel">
     <h2>Play online</h2><p id="lme"></p>
-    <div id="lpick"><div><h3>Start a game</h3><p>You get a link to send to anyone. They need a computer with a keyboard, but no account.</p><button class="go" id="lhost">Create game</button></div>
+    <div id="lpick"><div><h3>Start a game</h3><p>You get a link to send to anyone. They need a computer with a keyboard, but no account. You both play on the map you picked.</p><button class="go" id="lhost">Create game</button></div>
     <form id="lform"><h3>Join a game</h3><label for="lcode">Five-character code from the other player</label><div class="row"><input id="lcode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="go">Join</button></div></form></div>
     <div id="lwait" hidden><p>Your game code</p><b id="lshow"></b><div class="row"><button class="go" id="lcopy">Copy invite link</button></div></div>
     <p id="lmsg" role="status"></p><div class="row"><button id="lback">Back</button></div></div></section>
