@@ -23,7 +23,7 @@
         <fieldset data-k="foe"><legend>Play against</legend><button data-v="bot">Bot</button><button data-v="player">Player</button><button data-v="friend">Friend</button><button data-v="season">Season</button><button data-v="watch">Watch</button></fieldset>
         <fieldset data-k="difficulty" id="diff"><legend>Difficulty</legend><button data-v="rookie">Rookie</button><button data-v="pro">Pro</button><button data-v="legend">Legend</button></fieldset>
         <fieldset data-k="quarter"><legend>Quarter length</legend><button data-v="60">1 min</button><button data-v="120">2 min</button><button data-v="180">3 min</button></fieldset>
-        <button class="go" id="start">Start game</button>
+        <button class="menu">Main menu</button><button class="go" id="start">Start game</button>
       </div>
     </div>
   </section>
@@ -43,7 +43,7 @@
     </div>
     <div id="mbar"><button id="mback">Back</button><button id="mrand">Surprise me</button><button class="go" id="mplay"></button></div>
   </section>
-  <section id="season" class="screen modal" hidden><div class="panel"><h2 id="sntitle">Season</h2><p id="snlead"></p><div id="snbox"><div class="tw"><table id="sntable"></table></div><div id="sncup"></div></div><div class="row"><button class="go" id="sngo"></button><button id="snnew">Start over</button><button id="snback">Back</button></div></div></section>
+  <section id="season" class="screen modal" hidden><div class="panel"><h2 id="sntitle">Season</h2><p id="snlead"></p><div id="snbox"><div class="tw"><table id="sntable"></table></div><div id="sncup"></div></div><div class="row"><button class="go" id="sngo"></button><button id="snnew">Start over</button><button id="snback">Back</button><button class="menu">Main menu</button></div></div></section>
   <section id="cbox" class="screen modal" hidden><div class="panel"><h2>Player code</h2><form id="cform"><label for="cin">Type your code to unlock the hidden player</label><div class="row"><input id="cin" maxlength="20" autocomplete="off" spellcheck="false"><button class="go">Unlock</button><button type="button" id="cback">Back</button></div><p id="cmsg" role="status"></p></form></div></section>
   <section id="abox" class="screen modal" hidden><div class="panel"><h2 id="ahead">Sign up</h2>
     <form id="aform"><p id="anote">An account keeps your coins, skins, players and season on every device. No email needed. Pick a username that isn't your real name, and write your password down, because it can't be reset.</p><div class="fields"><label>Username<input id="aname" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>Password<input id="apass" type="password" maxlength="100" required></label></div><div class="row"><button class="go" id="ago">Sign up</button><button type="button" id="aflip">I have an account</button><button type="button" id="aback">Back</button></div></form>
@@ -64,8 +64,8 @@
     <div id="rtop"><h2 id="rtitle">Replay</h2></div>
     <div id="rbot"><div><b id="rwho"></b><small id="rwhat"></small></div><div class="rbtn"><button id="rnext">Next</button><button id="rskip">Skip</button></div></div>
   </section>
-  <section id="pause" class="screen modal" hidden><div class="panel"><h2 id="ptitle">Paused</h2><div id="pgoals" class="goals"><h3>Challenges</h3><ul></ul></div><div class="keys"></div><div class="row"><button class="go" id="resume">Resume</button><button id="lastplay">Watch last play</button><button class="full">Full screen</button><button id="mute">Sound: on</button><button id="auto"></button><button id="quit">Quit to team select</button></div></div></section>
-  <section id="over" class="screen modal" hidden><div class="panel"><h2 id="res"></h2><p id="ressub"></p><p id="earn"></p><div id="ogoals" class="goals"><h3>Challenges</h3><ul></ul></div><div class="tw"><table id="box"></table></div><div class="row"><button class="go" id="again">Play again</button><button id="highs">Watch highlights</button><button id="change">Change team or player</button></div></div></section>
+  <section id="pause" class="screen modal" hidden><div class="panel"><h2 id="ptitle">Paused</h2><div id="pgoals" class="goals"><h3>Challenges</h3><ul></ul></div><div class="keys"></div><div class="row"><button class="go" id="resume">Resume</button><button id="lastplay">Watch last play</button><button class="full">Full screen</button><button id="mute">Sound: on</button><button id="auto"></button><button id="quit">Quit to team select</button><button class="menu">Main menu</button></div></div></section>
+  <section id="over" class="screen modal" hidden><div class="panel"><h2 id="res"></h2><p id="ressub"></p><p id="earn"></p><div id="ogoals" class="goals"><h3>Challenges</h3><ul></ul></div><div class="tw"><table id="box"></table></div><div class="row"><button class="go" id="again">Play again</button><button id="highs">Watch highlights</button><button id="change">Change team or player</button><button class="menu">Main menu</button></div></div></section>
 </main>
 <script type="module" src="/src/main.js"></script>
 </body>

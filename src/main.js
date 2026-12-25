@@ -218,6 +218,7 @@ for (const id of ['roster', 'teams', 'sgrid']) $(id).addEventListener('keydown',
 document.querySelectorAll('fieldset button').forEach((b) => (b.onclick = () => { const k = b.parentElement.dataset.k; opt[k] = k === 'quarter' ? +b.dataset.v : b.dataset.v; sfx.ui(); save(); renderCard(); }));
 if (myOwn) portraits([byId('me')], $('mine').querySelector('canvas'));
 const toSelect = () => { leave(); newSim(true); setMode('select'); renderCard(); };
+const toMenu = () => { sfx.ui(); leave(); newSim(true); setMode('title'); $('play').focus(); }; document.querySelectorAll('.menu').forEach((b) => (b.onclick = toMenu)); // back to the starting screen
 const startGame = (watch = false) => { initAudio(); setMap(opt.map); newSim(false, null, watch); $('again').textContent = watch ? 'Watch another' : 'Play again'; $('again').disabled = false; setMode('play'); camX = 0; };
 // ---- Accounts: optional, and hidden until the online storage is there ----
 let join = true; const closeAcct = () => { $('abox').hidden = true; $('acct').focus(); };
