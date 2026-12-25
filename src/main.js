@@ -44,7 +44,7 @@ try { renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, pow
 catch (e) { $('title').querySelector('p').textContent = 'This game needs WebGL. Turn on hardware acceleration in your browser settings, then reload.'; $('play').hidden = true; throw e; }
 renderer.debug.checkShaderErrors = import.meta.env.DEV; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(36, 1, 0.1, 400);
-{ const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.32; pm.dispose(); } // soft reflections on skin, wood and the ball
+{ const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.42; pm.dispose(); } // soft reflections on skin, wood and the ball
 let court = buildCourt(scene, opt.map), mapId = opt.map;
 function setMap(id) { if (id === mapId || !Object.hasOwn(MAPS, id)) return; court.dispose(); court = buildCourt(scene, (mapId = id)); }
 const ball = makeBall(); scene.add(ball);
@@ -198,7 +198,7 @@ async function unlock(code) {
 const stored = () => { try { return localStorage.getItem('rimlight-code'); } catch { return null; } };
 const openCode = () => { $('cbox').hidden = false; $('cmsg').textContent = ''; $('cin').focus(); }, closeCode = () => { $('cbox').hidden = true; };
 $('code').onclick = openCode; $('cback').onclick = closeCode;
-if (!unlocked) { const b = document.createElement('button'), i = document.createElement('b'); b.id = 'locktile'; i.textContent = '?'; b.append(i, 'Enter code'); b.onclick = openCode; $('roster').append(b); $('roster').classList.add('nine'); } else $('code').hidden = true;
+if (!unlocked) { const b = document.createElement('button'), i = document.createElement('b'); b.id = 'locktile'; i.textContent = '?'; b.append(i, 'Code'); b.setAttribute('aria-label', 'Enter code'); b.onclick = openCode; $('roster').append(b); $('roster').classList.add('nine'); } else $('code').hidden = true;
 // Checking a saved code takes a moment, so it never holds up the page.
 if (stored()) { const first = opt.pick; $('code').hidden = true; unlock(stored()).then((ok) => { if (!ok) { $('code').hidden = false; return; } if (saved.pick === 'admin' && opt.pick === first && mode !== 'play') opt.pick = 'admin'; if (mode === 'select') renderCard(); }); }
 $('cform').onsubmit = async (e) => {

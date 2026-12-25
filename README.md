@@ -1,6 +1,6 @@
 # Rimlight
 
-Three-on-three basketball in the browser. Thirty teams, eight players, four maps (Rooftop, Beach, Gym, Snow), full court, four quarters. All names, teams, art and sound are original to this project.
+Three-on-three basketball in the browser. Thirty teams, eight players, eight maps (Rooftop, Beach, Gym, Snow, Space, Volcano, Arena, Canyon), full court, four quarters. All names, teams, art and sound are original to this project.
 
 ## Controls
 
