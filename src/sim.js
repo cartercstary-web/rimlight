@@ -95,6 +95,7 @@ export class Sim {
     return b * (1 - 0.55 * c);
   }
   window(p) {
+    if (p.d.allGreen) return 1; // the whole meter is green
     const r = this.isThree(p) ? p.d.r.three : p.d.r.mid;
     return 0.026 + 0.00038 * r + (p.streak >= 3 ? 0.02 : 0);
   }
@@ -127,7 +128,7 @@ export class Sim {
   releaseJumper(p, at = p.t) {
     const err = at - IDEAL, w = this.window(p), c = this.contest(p);
     let grade, k = this.makeProb(p, c);
-    if (p.tap) { grade = 'ok'; }
+    if (p.tap && !p.d.allGreen) { grade = 'ok'; }
     else if (Math.abs(err) <= w) { grade = 'perfect'; k = Math.min(0.98, k + 0.52 * (1 - 0.7 * c)); if (this.hoopDist(p) > 9) k *= 0.55; }
     else if (Math.abs(err) <= w * 2.4) { grade = 'good'; k *= 1.22; }
     else { grade = err < 0 ? 'early' : 'late'; k *= 0.45; }
