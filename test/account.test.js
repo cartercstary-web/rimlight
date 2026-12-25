@@ -14,6 +14,7 @@ r = await go({ do: 'save', rev: 1, data: { shop: { coins: 1 } } }, c2); assert(r
 assert((await go({ do: 'load' }, c2)).body.data.shop.coins === 900); for (const bad of ['', 'zed_1.', 'zed_1.abc', 'x.y', '__proto__.a']) assert((await go({ do: 'load' }, bad)).body.out);
 assert.equal((await go({ do: 'save', rev: 2, data: { shop: { x: 'a'.repeat(30000) } } }, c2)).status, 400);
 assert(!(await go({ do: 'save', rev: 2, data: {}, code: 'nope123' }, c2)).body.admin); assert(!(await go({ do: 'load' }, c2)).body.admin);
+assert.equal((await go({ do: 'save', rev: 3, data: {}, code: 'admin' }, c2)).body.admin, 1, 'the player code never brings the billion'); assert.equal((await go({ do: 'load' }, c2)).body.admin, 1);
 await go({ do: 'logout' }, c1); assert((await go({ do: 'load' }, c1)).body.out); assert((await go({ do: 'load' }, c2)).body.ok);
 for (let i = 0; i < 8; i++) await go({ do: 'login', name: 'Zed_1', pass: 'wrongwrong' }); assert.equal((await go({ do: 'login', name: 'Zed_1', pass: 'longenough' })).status, 429); assert((await go({ do: 'login', name: 'Zed_1', pass: 'longenough' }, '', Date.now() + 700000)).body.ok);
 let n429 = 0; for (let i = 0; i < 34; i++) if ((await account({ body: { do: 'login', name: 'x', pass: 'y' }, ip: 'same' }, s)).status === 429) n429++; assert.equal(n429, 4);

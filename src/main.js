@@ -28,8 +28,8 @@ document.body.classList.toggle('touch', touch); document.querySelector('.keys').
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('rimlight') || '{}'); } catch { /* storage blocked */ }
 const opt = { difficulty: ['rookie', 'pro', 'legend'].includes(saved.difficulty) ? saved.difficulty : 'rookie', quarter: [60, 120, 180].includes(saved.quarter) ? saved.quarter : 60, pick: ROSTER.some((p) => p.id === saved.pick) ? saved.pick : 'rook', star: STARS.some((p) => p.id === saved.pick) ? saved.pick : null, team: teamById(saved.team) ? saved.team : 'tide', map: Object.hasOwn(MAPS, saved.map) ? saved.map : 'rooftop', replays: saved.replays !== false, foe: 'bot', met: saved.met === true };
 // Coins and skins live in this browser. Always reread before changing, so two open tabs cannot undo each other.
-let unlocked = false; // the player code also opens every skin and a billion coins
-let purse; const readPurse = () => { let r = null; try { r = JSON.parse(localStorage.getItem('rimlight-shop')); } catch { r = purse; } purse = wallet(r); if (unlocked) { purse.owned = SKINS.map((s) => s.id); purse.stars = STARS.map((s) => s.id); purse.coins = Math.max(purse.coins, 1e9); } return purse; };
+let unlocked = 0, checking = false; // 1: the locked player and every skin. 2: a billion coins as well
+let purse; const readPurse = () => { let r = null; try { r = JSON.parse(localStorage.getItem('rimlight-shop')); } catch { r = purse; } purse = wallet(r); if (unlocked) { purse.owned = SKINS.map((s) => s.id); purse.stars = STARS.map((s) => s.id); } if (unlocked > 1) purse.coins = Math.max(purse.coins, 1e9); else if (!checking && purse.coins >= 1e9) purse.coins %= 1e9; return purse; };
 const savePurse = () => { try { localStorage.setItem('rimlight-shop', JSON.stringify(purse)); } catch { /* storage blocked */ } showCoins(); };
 const showCoins = () => document.querySelectorAll('.coins').forEach((e) => (e.textContent = `${purse.coins.toLocaleString('en-US')} coin${purse.coins === 1 ? '' : 's'}`));
 const worn = (p) => purse.wear[p] || 'classic'; readPurse(); showCoins(); if (purse.stars.includes(opt.star)) opt.pick = opt.star; delete opt.star;
@@ -193,15 +193,15 @@ $('sbuy').onclick = () => { // buying puts it straight on
   wear(purse, opt.pick, k.id); savePurse(); had ? sfx.ui() : sfx.perfect(); if (show) show.cheer = 1.4; renderShop(had ? '' : `You bought ${k.name}. It works on every player you pick.`);
 };
 async function unlock(code) {
-  if (unlocked) return true; if (!cloud.who?.admin && !(await checkCode(code))) return false;
-  unlocked = true; readPurse(); savePurse(); $('snote').textContent = 'Your code unlocked everything.'; $('locktile')?.remove(); $('code').hidden = true; portraits([ADMIN]); $('roster').classList.add('nine'); return true;
+  const got = Math.max(+cloud.who?.admin || 0, code ? await checkCode(code) : 0); if (!got) return false; if (got <= unlocked) return true;
+  unlocked = got; checking = false; readPurse(); savePurse(); $('snote').textContent = 'Your code unlocked everything.'; $('locktile')?.remove(); $('code').hidden = got > 1; portraits([ADMIN]); $('roster').classList.add('nine'); return true;
 }
 const stored = () => { try { return localStorage.getItem('rimlight-code'); } catch { return null; } };
 const openCode = () => { $('cbox').hidden = false; $('cmsg').textContent = ''; $('cin').focus(); }, closeCode = () => { $('cbox').hidden = true; };
 $('code').onclick = openCode; $('cback').onclick = closeCode;
 if (!unlocked) { const b = document.createElement('button'), i = document.createElement('b'); b.id = 'locktile'; i.textContent = '?'; b.append(i, 'Code'); b.setAttribute('aria-label', 'Enter code'); b.onclick = openCode; $('roster').append(b); $('roster').classList.add('nine'); } else $('code').hidden = true;
 // Checking a saved code takes a moment, so it never holds up the page.
-if (stored() || cloud.who?.admin) { const first = opt.pick; $('code').hidden = true; unlock(stored()).then((ok) => { if (!ok) { $('code').hidden = false; return; } if (saved.pick === 'admin' && opt.pick === first && mode !== 'play') opt.pick = 'admin'; if (mode === 'select') renderCard(); }); }
+if (stored() || cloud.who?.admin) { const first = opt.pick; $('code').hidden = checking = true; unlock(stored()).then((ok) => { checking = false; if (!ok) { $('code').hidden = false; readPurse(); showCoins(); return; } if (saved.pick === 'admin' && opt.pick === first && mode !== 'play') opt.pick = 'admin'; if (mode === 'select') renderCard(); }); }
 $('cform').onsubmit = async (e) => {
   e.preventDefault(); $('cmsg').textContent = 'Checking.';
   if (await unlock($('cin').value)) { try { localStorage.setItem('rimlight-code', $('cin').value); } catch { /* storage blocked */ } $('cin').value = ''; opt.pick = 'admin'; save(); closeCode(); initAudio(); toSelect(); } else $('cmsg').textContent = 'That code is not right.';

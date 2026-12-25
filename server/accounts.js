@@ -12,7 +12,7 @@ const nameOk = (n) => typeof n === 'string' && /^[A-Za-z0-9_]{3,16}$/.test(n), p
 const key = (n) => `user:${n.toLowerCase()}`;
 /** Keeps only the four known parts of a save, and only when small enough. */
 function tidy(d) { if (!d || typeof d !== 'object') return null; const o = {}; for (const k of PARTS) if (d[k] && typeof d[k] === 'object') o[k] = d[k]; return JSON.stringify(o).length <= MAX ? o : null; }
-const view = (u) => ({ ok: true, name: u.name, rev: u.rev, data: u.data, admin: !!u.admin });
+const view = (u) => ({ ok: true, name: u.name, rev: u.rev, data: u.data, admin: u.admin || 0 });
 
 export async function account(req, store, now = Date.now()) {
   const b = req.body && typeof req.body === 'object' ? req.body : {}, session = String(req.cookie || '');
@@ -25,7 +25,7 @@ export async function account(req, store, now = Date.now()) {
   if (b.do === 'signup') {
     if (!nameOk(b.name)) return NO(400, 'Usernames are 3 to 16 letters, numbers or underscores.'); if (!passOk(b.pass)) return NO(400, 'Passwords need at least 8 characters.');
     if (b.pass.toLowerCase() === b.name.toLowerCase()) return NO(400, 'Your password can\'t be your username.');
-    const salt = randomBytes(16).toString('hex'), u = { name: b.name, salt, hash: await scramble(b.pass, salt), rev: 1, data: tidy(b.data) || {}, made: now, fails: 0 }; if (b.code && await checkCode(b.code)) u.admin = true;
+    const salt = randomBytes(16).toString('hex'), u = { name: b.name, salt, hash: await scramble(b.pass, salt), rev: 1, data: tidy(b.data) || {}, made: now, fails: 0 }; u.admin = b.code ? await checkCode(b.code) : 0;
     const cookie = start(u); return (await store.create(key(b.name), JSON.stringify(u))) ? { status: 200, cookie, body: view(u) } : NO(409, 'That username is taken. Try another one.');
   }
   if (b.do === 'login' || b.do === 'delete') {
@@ -41,8 +41,8 @@ export async function account(req, store, now = Date.now()) {
   if (b.do === 'load') return (await change(key(who), (u) => (signedIn(u) ? { status: 200, body: view(u) } : out))) || out;
   if (b.do === 'logout') { await change(key(who), (u) => { u.sessions = (u.sessions || []).filter((s) => s.h !== sha(token)); return { write: true }; }); return { status: 200, cookie: '', body: { ok: true } }; }
   if (b.do === 'save') {
-    const data = tidy(b.data); if (!data) return NO(400, 'That save could not be read.'); const admin = !!b.code && await checkCode(b.code);
-    return (await change(key(who), (u) => { if (!signedIn(u)) return out; if (b.rev !== u.rev) return { status: 200, body: { ...view(u), ok: false, stale: true } }; u.data = data; u.rev++; if (admin) u.admin = true; return { status: 200, body: { ok: true, rev: u.rev }, write: true }; })) || out;
+    const data = tidy(b.data); if (!data) return NO(400, 'That save could not be read.'); const admin = b.code ? await checkCode(b.code) : 0;
+    return (await change(key(who), (u) => { if (!signedIn(u)) return out; if (b.rev !== u.rev) return { status: 200, body: { ...view(u), ok: false, stale: true } }; u.data = data; u.rev++; u.admin = Math.max(u.admin || 0, admin); return { status: 200, body: { ok: true, rev: u.rev, admin: u.admin }, write: true }; })) || out;
   }
   return NO(400, 'Unknown request.');
 }
