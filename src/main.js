@@ -2,6 +2,7 @@ import '@fontsource/big-shoulders-display/latin-800.css'; import '@fontsource/bi
 import '@fontsource/barlow/latin-500.css'; import '@fontsource/barlow/latin-600.css'; import '@fontsource/barlow/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
+import { goalById, settle, totals } from './goals.js';
 import { ROSTER, STARS, ADMIN, TEAMS, byId, teamById, boosted, rivals, colorGap } from './roster.js';
 import { Sim, METER, IDEAL, HOOP_X } from './sim.js';
 import { SKINS, wallet, reward, buy, sign, wear, skinById } from './skins.js';
@@ -72,6 +73,7 @@ function newSim(demo, on, watch = false) {
   sides.forEach((x, i) => { const e = document.querySelector(`.t${i}`); e.style.background = x.main; e.style.color = x.text; e.querySelector('span').textContent = x.short; });
 }
 function setMode(m) {
+  if (m === 'pause') showGoals('pgoals');
   const cutaway = m === 'replay' || (mode === 'replay' && m === 'play'); // keep held keys through a replay
   mode = m; $('lobby').hidden = true; for (const id of ['title', 'select', 'shop', 'hud', 'pause', 'replay', 'over']) $(id).hidden = !(id === m || (id === 'hud' && (m === 'play' || m === 'pause')) );
   if (m === 'play') { $('hud').hidden = false; document.activeElement?.blur(); }
@@ -314,11 +316,17 @@ function events() {
   }
 }
 let endT = 0;
+/** Lists the finished challenges first, then the three you are working on. */
+function showGoals(id, done = []) {
+  const row = (g, yes) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = yes ? `+${g.coins} coins` : `${g.coins} coins`; li.className = yes ? 'yes' : ''; li.append(b, yes ? `Done: ${g.text}` : g.text); return li; };
+  $(id).hidden = watching; $(id).querySelector('ul').replaceChildren(...done.map((g) => row(g, true)), ...purse.goals.map((x) => row(goalById(x))));
+}
 function finish() {
   rec.flush(); $('highs').hidden = !rec.clips.length;
   const [a, b] = sim.score; setMode('over'); $('res').textContent = (me ? b > a : a > b) ? 'You win' : 'You lose'; if (watching) $('res').textContent = `${sides[a > b ? 0 : 1].name} win`; const who = sides.map((s, i) => (sides[0].name === sides[1].name ? `${s.name} (${i === me ? 'you' : 'opponent'})` : s.name)); $('ressub').textContent = `${who[0]} ${a}, ${who[1]} ${b}${sim.q > 4 ? ' in overtime' : ''}`;
-  const mine = opt.pick, won = me ? b > a : a > b, pay = reward({ points: me ? b : a, won, difficulty: opt.difficulty, online: !!net }); if (!watching) { readPurse(); purse.coins += pay.total; savePurse(); }
-  $('earn').textContent = watching ? 'Play a game yourself to earn coins.' : `You earned ${pay.total} coins: ${pay.finish} for finishing, ${pay.points} for points${pay.win ? `, ${pay.win} for the win` : ''}. You now have ${purse.coins.toLocaleString('en-US')}.`;
+  const mine = opt.pick, won = me ? b > a : a > b, pay = reward({ points: me ? b : a, won, difficulty: opt.difficulty, online: !!net }); const done = []; if (!watching) { readPurse(); purse.coins += pay.total; done.push(...settle(purse, totals(sim.players, me, sim.score, { online: !!net, difficulty: opt.difficulty }))); savePurse(); }
+  $('earn').textContent = watching ? 'Play a game yourself to earn coins.' : `You earned ${pay.total} coins: ${pay.finish} for finishing, ${pay.points} for points${pay.win ? `, ${pay.win} for the win` : ''}.${done.length ? ` Plus ${done.reduce((n, g) => n + g.coins, 0)} for challenges.` : ''} You now have ${purse.coins.toLocaleString('en-US')}.`;
+  showGoals('ogoals', done);
   $('box').innerHTML = '<thead><tr><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG</th><th>3P</th></tr></thead><tbody>' + sim.players.map((p, i) => { const s = p.stats; return `<tr class="${i === 3 ? 'sep' : ''} ${p.team === me && p.d.id === mine ? 'u' : ''}"><td>${p.d.name}</td><td>${s.pts}</td><td>${s.reb}</td><td>${s.ast}</td><td>${s.stl}</td><td>${s.blk}</td><td>${s.fgm}/${s.fga}</td><td>${s.tpm}/${s.tpa}</td></tr>`; }).join('') + '</tbody>';
 }
 

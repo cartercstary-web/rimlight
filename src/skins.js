@@ -21,6 +21,7 @@ export const SKINS = [
   { id: 'diamond', name: 'Diamond', price: 2000, blurb: 'The rarest look in the game.', body: '#dff6ff', bodyMat: { roughness: 0.04, metalness: 0.65, emissive: '#6fc8ff', emissiveIntensity: 0.35 }, hair: '#ffffff', hairGlow: '#9fe0ff', shoe: '#ffffff', shoeGlow: '#7fd4ff', eyes: '#4ad0ff', pattern: 'shards' },
 ];
 import { STARS } from './roster.js';
+import { activeGoals } from './goals.js';
 export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 export const START = 100;
 
@@ -28,7 +29,7 @@ export const START = 100;
 export function wallet(raw) {
   const w = raw && typeof raw === 'object' ? raw : {}, owned = new Set(['classic', ...(Array.isArray(w.owned) ? w.owned : [])].filter((id) => SKINS.some((s) => s.id === id))), wear = {};
   for (const [p, id] of Object.entries(w.wear && typeof w.wear === 'object' ? w.wear : {})) if (owned.has(id)) wear[p] = id;
-  return { coins: Number.isFinite(w.coins) ? Math.max(0, Math.min(9999999999, Math.floor(w.coins))) : START, owned: [...owned], wear, stars: STARS.map((s) => s.id).filter((id) => Array.isArray(w.stars) && w.stars.includes(id)) };
+  return { coins: Number.isFinite(w.coins) ? Math.max(0, Math.min(9999999999, Math.floor(w.coins))) : START, owned: [...owned], wear, stars: STARS.map((s) => s.id).filter((id) => Array.isArray(w.stars) && w.stars.includes(id)), goals: activeGoals(w.goals) };
 }
 /** Coins for a finished game. */
 export function reward({ points, won, difficulty, online }) {
