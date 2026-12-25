@@ -244,7 +244,7 @@ function events() {
       case 'whistle': sfx.whistle(); if (e.why) call(e.why); break; case 'buzzer': sfx.buzzer(); if (sim.phase !== 'over') call(e.q > 4 ? 'Still tied' : e.q === 4 ? 'Overtime' : e.q === 2 ? 'Halftime' : `End of Q${e.q}`); break;
       case 'tick': sfx.tick(); break;
       case 'shot': if (e.user && e.p.team === me && GR[e.grade]) { const [t, c] = GR[e.grade], g = $('grade'); g.textContent = e.contest > 0.45 ? `${t}, contested` : t; g.style.color = c; gradeT = 1.1; gradePos.set(e.p.x, e.p.y + e.p.d.h + 0.3, e.p.z); if (e.grade === 'perfect') sfx.perfect(); } break;
-      case 'score': { const us = e.team === me; e.kind === 'dunk' ? sfx.dunk() : sfx.swish(); sfx.cheer(us ? (e.kind === 'dunk' || e.pts === 3 ? 1 : 0.6) : 0.2); const c = us ? '#f2b63c' : '#fbf3df'; if (us && e.p.streak === 3) call(`${e.p.d.name.split(' ')[0]} is lit`, '#ffb52e'); else if (e.kind === 'dunk') call(us ? 'Slam!' : `${e.p.d.name.split(' ')[0]} dunks it`, c); else if (e.pts === 3) call(us ? 'From deep!' : `${e.p.d.name.split(' ')[0]} for three`, c); else call('+2', c); break; }
+      case 'score': { const us = e.team === me; e.kind === 'dunk' ? sfx.dunk() : sfx.swish(); sfx.cheer(us ? (e.kind === 'dunk' || e.pts >= 3 ? 1 : 0.6) : 0.2); const c = us ? '#f2b63c' : '#fbf3df'; if (e.pts > 3) call(`+${e.pts}`, c); else if (us && e.p.streak === 3) call(`${e.p.d.name.split(' ')[0]} is lit`, '#ffb52e'); else if (e.kind === 'dunk') call(us ? 'Slam!' : `${e.p.d.name.split(' ')[0]} dunks it`, c); else if (e.pts === 3) call(us ? 'From deep!' : `${e.p.d.name.split(' ')[0]} for three`, c); else call('+2', c); break; }
       case 'over': endT = 1.8; break;
     }
   }

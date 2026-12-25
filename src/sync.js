@@ -32,7 +32,7 @@ export function receive(s, m) {
   const b = s.ball, w = m.b.map((v) => num(v)), was = b.holder; b.state = BS[w[0]] || 'loose'; b.holder = at(w[1]); b.pass = at(w[2]) ? { to: at(w[2]) } : null; b.shot = at(w[3]) ? { p: at(w[3]) } : null;
   if (b.holder && b.holder !== was) b.holder.phase = 0;
   b.net = { x: w[4], y: w[5], z: w[6], vx: w[7], vy: w[8], vz: w[9], age: 0 }; if (was && !b.holder) { b.vx = w[7]; b.vy = w[8]; b.vz = w[9]; }
-  if (Array.isArray(m.st)) P.forEach((p, i) => ST.forEach((k, j) => (p.stats[k] = num(m.st[i]?.[j], 0, 999))));
+  if (Array.isArray(m.st)) P.forEach((p, i) => ST.forEach((k, j) => (p.stats[k] = num(m.st[i]?.[j], 0, 99999))));
   if (Array.isArray(m.e)) for (const e of m.e.slice(0, 40)) {
     if (!e || !EV.has(e.type)) continue; const o = { ...e }; for (const k of ['p', 'on', 'to']) if (k in o) { o[k] = at(o[k]); }
     if (['shot', 'score', 'block', 'steal', 'cross', 'ankles'].includes(o.type) && !o.p) continue;

@@ -166,9 +166,9 @@ export class Sim {
     o.stats.blk++; p.streak = 0;
     this.emit('block', { p: o, on: p });
   }
-  basket(p, pts, kind) {
-    const b = this.ball, s = p.stats;
-    this.score[p.team] += pts; s.pts += pts; s.fgm++; if (pts === 3) s.tpm++;
+  basket(p, base, kind) {
+    const b = this.ball, s = p.stats, pts = p.d.worth || base;
+    this.score[p.team] += pts; s.pts += pts; s.fgm++; if (base === 3) s.tpm++;
     p.streak++;
     if (b.passer && b.passer !== p && b.passer.team === p.team && this.time - b.passT < 5) { b.passer.stats.ast++; }
     b.state = 'loose'; b.holder = null; b.shot = null; b.vx *= 0.12; b.vz *= 0.12; b.vy = Math.max(b.vy * 0.45, -3.2);
