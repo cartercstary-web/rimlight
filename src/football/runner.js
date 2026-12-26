@@ -1,0 +1,44 @@
+// The same characters as basketball, dressed for football: helmet and face mask, shoulder pads, tight pants, gloves and cleats.
+import * as THREE from 'three';
+import { Figure } from '../figure.js';
+import { Slugger } from '../baseball/slugger.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), mix = (a, b, t) => a + (b - a) * t, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), tube = (a, b) => new THREE.CylinderGeometry(b, a, 1, 18, 1);
+export class Runner extends Figure {
+  addHair(k, m, H, ball, add) { super.addHair(['long', 'braid', 'pony', 'bald'].includes(k) ? k : 'fade', m, H, ball, add); if (k === 'crown') { const g = new THREE.Group(); H.add(g); g.scale.setScalar(1.36); g.position.y = 0.025; super.addHair('crown', m, g, ball, add); g.children[0].visible = false; } }
+  addExtra(k, o) { if (k !== 'wizhat') return super.addExtra(k, o); const g = new THREE.Group(); o.H.add(g); g.scale.setScalar(1.25); g.position.y = 0.045; super.addExtra(k, { ...o, H: g }); }
+  constructor(d, team, skinId) {
+    super(d, team, skinId); const T = this.torso, H = this.head, root = this.root, M = (c, o) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...o }), add = (g, m, par = root) => { const x = new THREE.Mesh(g, m); x.castShadow = true; par.add(x); return x; }, pale = team.main === '#f4efe2';
+    const jersey = T.children[0].material, trim = M(team.trim), pants = M(pale ? team.trim : '#eceef2', { roughness: 0.55 }), shell = M(pale ? team.trim : team.main, { roughness: 0.18, metalness: 0.15 }), stripe = M(pale ? '#ffffff' : team.trim, { roughness: 0.3 }), bar = M('#e8edf4', { metalness: 0.4, roughness: 0.3 }), dark = M('#181a24'), white = M('#f7f8fb');
+    for (const c of [...T.children]) { const p = c.geometry?.parameters; if (!p) continue; if (p.radius === 0.083 || p.radius === 0.075) c.visible = false; else if (c === T.children[0]) { c.scale.x *= 1.1; c.scale.z *= 1.2; } else if (c.material.transparent && c.material.map) { c.scale.x *= 1.1; c.scale.z *= 1.21; } else if (p.radialSegments === 18 && p.height === 0.05) c.material = dark; else if (p.radialSegments === 24 && p.height === 0.19) { c.material = pants; c.scale.x *= 0.98; } }
+    // shoulder pads
+    const yoke = add(new THREE.SphereGeometry(0.2, 26, 14, 0, 6.3, 0, Math.PI * 0.55), jersey, T); yoke.scale.set(1.28 * this.w, 0.62, 0.92); yoke.position.y = 0.43; for (const s of [-1, 1]) { const c = add(new THREE.SphereGeometry(0.115, 20, 14), jersey, T); c.scale.set(1.12, 0.8, 1.15); c.position.set(s * 0.245 * this.w, 0.47, 0); const r = add(new THREE.TorusGeometry(0.093, 0.011, 8, 22), stripe, T); r.position.set(s * 0.315 * this.w, 0.425, 0); r.rotation.y = Math.PI / 2 - s * 0.5; }
+    // helmet: shell, stripe, ear holes and a cage
+    const dome = add(new THREE.SphereGeometry(0.168, 30, 20, 0, 6.3, 0, Math.PI * 0.62), shell, H); dome.scale.set(0.95, 1.1, 1.08); dome.position.set(0, 0.022, -0.02); dome.rotation.x = -0.42; for (const s of [-1, 1]) { const j = add(new THREE.SphereGeometry(0.07, 16, 12), shell, H); j.scale.set(0.42, 1.15, 1.05); j.position.set(s * 0.135, -0.045, 0.02); const e = add(new THREE.SphereGeometry(0.017, 10, 8), dark, H); e.position.set(s * 0.164, -0.012, -0.012); e.scale.x = 0.3; const l = add(new THREE.SphereGeometry(0.044, 14, 10), stripe, H); l.scale.set(0.22, 1, 1); l.position.set(s * 0.153, 0.075, -0.045); }
+    { const r = add(new THREE.TorusGeometry(0.182, 0.0135, 8, 30, Math.PI * 0.98), stripe, H); r.rotation.set(0, Math.PI / 2, 0); r.rotation.z = 0.12; r.scale.set(0.98, 1.0, 1.4); r.position.set(0, 0.02, -0.018); } for (const [y, k] of [[-0.035, 1], [-0.075, 1.02], [-0.112, 0.92]]) { const b = add(new THREE.TorusGeometry(0.138 * k, 0.0072, 8, 24, Math.PI), bar, H); b.rotation.x = Math.PI / 2; b.scale.set(1, 1.28, 1); b.position.set(0, y, 0.022); } for (const s of [-1, 1]) { const b = add(new THREE.CapsuleGeometry(0.0065, 0.075, 3, 8), bar, H); b.position.set(s * 0.04, -0.074, 0.188); b.rotation.x = 0.1; }
+    const fresh = (o, g, m) => { o.geometry.dispose(); o.geometry = g; o.material = m; }; for (const A of this.arm) { A.sh.material = jersey; A.sh.scale.setScalar(1.5); A.sleeve = add(tube(0.096, 0.081), jersey); A.cuff = add(tube(0.083, 0.083), stripe); const g = A.ha.geometry.clone(); g.scale(1.22, 1.15, 1.3); fresh(A.ha, g, M(team.trim, { roughness: 0.5 })); }
+    for (const L of this.leg) { L.hem.visible = false; fresh(L.shorts, tube(0.118, 0.096), pants); fresh(L.up, tube(0.09, 0.08), pants); L.kn.material = pants; L.kn.scale.setScalar(1.42); L.sock = add(tube(0.06, 0.05), M(pale ? '#ffffff' : team.main)); L.band = add(tube(0.0612, 0.059), stripe); }
+    root.rotation.order = 'YXZ';
+  }
+  update(p, ctx, dt, t) {
+    const st = p.state, has = ctx.hasBall, b = ctx.ball, sp = Math.hypot(p.vx, p.vz), s = this.s, T = this.torso, k = Math.min(1, dt * 20), sin = Math.sin(p.heading), cos = Math.cos(p.heading), set = ctx.phase === 'set' && sp < 0.8 && st === 'move', line = this.line && set;
+    super.update({ ...p, state: 'move', passT: 0 }, { ball: b, hasBall: false, defending: ctx.defends && sp < 1, catching: false }, dt, t);
+    const bl = V(((b.x - p.x) * cos - (b.z - p.z) * sin) / s, (b.y - (p.y || 0)) / s, ((b.x - p.x) * sin + (b.z - p.z) * cos) / s), [R, L] = this.arm, near = Math.hypot(bl.x, bl.z);
+    const tip = (this.tip = mix(this.tip ?? 0, st === 'dive' ? 1.25 : st === 'down' ? 1.45 : 0, Math.min(1, dt * (st === 'move' ? 7 : 12)))); this.root.rotation.x = tip; this.root.rotation.z = p.deke > 0 ? Math.sin(p.deke * 15) * 0.22 : 0; this.root.position.y += Math.abs(tip) * 0.13; this.blob.material.opacity *= 1 - Math.min(1, tip);
+    if (set && ctx.phase === 'set') { const h = this.line ? 0.66 : ctx.under ? 0.95 : 0.84; T.position.y = mix(T.position.y, h, 1); T.rotation.x = this.line ? 1.0 : ctx.under ? 0.2 : 0.62; T.updateMatrix(); this.head.rotation.x = -T.rotation.x * 0.8; this.legs(h, [V(-0.2, 0.065, line ? -0.25 : 0.06), V(0.2, 0.065, line ? 0.05 : -0.2)], 0.45); this.reach(R, line ? (has ? bl : V(-0.12, 0.12, 0.62)) : V(-0.2, 0.72, 0.36), k); this.reach(L, V(0.2, 0.62, 0.38), k); }
+    else if (st === 'wind' && !ctx.kick) { T.rotation.y = -0.6; T.updateMatrix(); this.reach(R, bl, 1); this.reach(L, V(0.4, 1.45, 0.45), k); }
+    else if (st === 'throw') { const u = cl(p.t / 0.25); T.rotation.set(0.1 + u * 0.3, mix(-0.5, 0.55, u), 0); T.updateMatrix(); this.reach(R, u < 0.3 ? V(-0.3, 1.98, 0.05) : V(-0.02 + u * 0.15, 1.8 - u * 0.75, 0.6), 0.55); this.reach(L, V(0.36, 1.1, 0.1), k); }
+    else if (st === 'kick') { const u = cl(p.t / 0.32), a = mix(-0.5, 0.75, u); T.rotation.x = -0.18 * u; T.updateMatrix(); this.legs(T.position.y, [V(-0.06, 0.08 + Math.max(0, a) * 0.95, a), V(0.12, 0.065, -0.05)], 0.1); this.reach(L, V(0.55, 1.4, 0.3), k); this.reach(R, V(-0.5, 1.2, -0.3), k); }
+    else if (st === 'dive') for (const A of this.arm) this.reach(A, V(A.s * 0.16, 2.05, 0.1), k);
+    else if (has) { this.reach(R, bl.clone().add(V(-0.05, -0.05, 0.03)), 1, V(-0.9, -0.4, -0.5)); if (p.power > 0) this.reach(L, V(0.3, 1.45, 0.68), k); }
+    else if (p.grip > 0 || ctx.blocks) for (const A of this.arm) this.reach(A, V(A.s * 0.17, 1.32, 0.58), k);
+    else if (p.leap > 0) for (const A of this.arm) this.reach(A, V(A.s * 0.1, 2.2, 0.2), k);
+    else if (ctx.loose && near < 3 && ctx.to) for (const A of this.arm) this.reach(A, bl.clone().sub(V(0, 1.2, 0)).clampLength(0, 0.75).add(V(A.s * 0.1, 1.2, 0)), k);
+    if (this.cheer > 0 && st === 'move') for (const A of this.arm) this.reach(A, V(A.s * 0.34, 2.0 + Math.sin(t * 11 + A.s) * 0.08, 0.1), k * 0.5);
+    for (const A of this.arm) { const a = A.sh.position, e = A.el.position; this.seg(A.sleeve, a, e, 0, 0.66); this.seg(A.cuff, a, e, 0.62, 0.7); } for (const G of this.leg) { const n = G.f.position.clone().setY(G.f.position.y + 0.05); this.seg(G.sock, G.kn.position, n, 0.3, 1); this.seg(G.band, G.kn.position, n, 0.3, 0.4); }
+  }
+}
+for (const k of ['legs', 'reach']) Runner.prototype[k] = Slugger.prototype[k];
+export function makeFootball() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#8f4b26'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 2500; i++) { g.fillStyle = 'rgba(50,20,5,.25)'; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); } g.fillStyle = '#fbf8ee'; g.fillRect(0, 46, 256, 13); g.fillRect(0, 197, 256, 13); g.fillRect(60, 84, 8, 88); for (let y = 90; y < 172; y += 15) g.fillRect(50, y, 28, 6);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const pts = Array.from({ length: 25 }, (_, i) => { const u = i / 24 * 2 - 1; return new THREE.Vector2(0.105 * Math.pow(Math.max(0, 1 - u * u), 0.72), u * 0.185); }), m = new THREE.Mesh(new THREE.LatheGeometry(pts, 24), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 })); m.castShadow = true; return m;
+}

@@ -1,0 +1,33 @@
+// Football: whole games, a person playing, the kicking contest, online play, challenges and saves.
+import assert from 'node:assert/strict';
+import { Football, IDEAL } from '../src/football/sim.js';
+import { KickContest, PERFECT } from '../src/football/shootout.js';
+import { snapshot, receive, follow, applyInput, packEvent } from '../src/football/sync.js';
+import { Recorder, sample } from '../src/replay.js';
+import { GRID_GOALS, GOALS, ICE_GOALS, BALL_GOALS, settle, gridTotals } from '../src/goals.js';
+import { wallet } from '../src/skins.js';
+import { merge } from '../src/progress.js';
+const seeded = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, dt = 1 / 120, home = ['rook', 'juno', 'mika'], away = ['cole', 'dez', 'priya'];
+{ // the computer plays both sides, by the rules
+  let pts = 0, time = 0; const n = 16, seen = {}; for (let g = 1; g <= n; g++) { const s = new Football({ home, away, demo: true, period: 60, rng: seeded(g) }), r = new Recorder(); let k = 0, sum = [0, 0]; while (s.phase !== 'over') { s.step(dt); if (g < 4) r.record(s, dt); for (const e of s.events.splice(0)) { seen[e.type] = 1; if (e.type === 'td' || e.type === 'fg') sum[e.team] += e.pts; if (e.type === 'safety') sum[e.team] += 2; if (e.type === 'td') r.mark({ i: s.players.indexOf(e.p), rating: 3, kind: 'td' }); } assert(s.down >= 1 && s.down <= 4 || s.phase === 'break'); assert(s.players.every((p) => Number.isFinite(p.x + p.z + p.heading))); assert(++k < 120 * 1500, 'ends'); } assert(s.score[0] !== s.score[1]); assert.deepEqual(sum, s.score); pts += sum[0] + sum[1]; time += k / 120; if (r.clips.length) assert.equal(sample(r.clips[0], 1).players.length, 8); }
+  for (const e of ['snap', 'throw', 'catch', 'td', 'tackle', 'first', 'swat', 'broke', 'int', 'kick', 'fg']) assert(seen[e], e); console.log('points a game', pts / n, 'minutes', (time / n / 60).toFixed(1));
+}
+const play = (id, difficulty, seed, err, o = {}) => { const s = new Football({ home: [id, 'juno', 'mika'], away, difficulty, period: 60, rng: seeded(seed), ...o }), r = seeded(seed + 77); let k = 0, plan = 0; while (s.phase !== 'over') { const u = s.user, i = s.input; i.sprint = true; if (s.poss) i.shootHeld = false; else if (s.phase === 'set' && s.ready) { if (s.idle > 0.4) i.shoot = true; } else if (s.phase === 'live' && s.ball.holder === u && u === s.qb && s.passTarget(u, 0, 0)) { if (u.state !== 'wind') { if (u.held > 0.5 && (s.open(s.passTarget(u, 0, 0)) > 2.5 - u.held * 0.35 || s.foeNear(u)[0] < 1.5)) { i.shoot = i.shootHeld = true; plan = IDEAL + (r() + r() - 1) * err; } } else if (u.t >= plan) i.shootHeld = false; } else i.shootHeld = false; s.step(dt); for (const e of s.events.splice(0)) if (e.type === 'td' && e.p.d.id === 'admin') assert.equal(e.pts, 50); assert(++k < 120 * 1500); } return s; };
+{ // a person against each level
+  const row = (id, d, err, o) => { let w = 0; for (let g = 1; g <= 10; g++) { const s = play(id, d, g, err, o); w += s.score[0] > s.score[1]; } console.log(id, d, o ? 'owner' : '', 'wins', w, 'of 10'); return w; }; const easy = row('rook', 'rookie', 0.25), hard = row('rook', 'legend', 0.25); assert(easy > hard && easy >= 7); assert(row('rook', 'legend', 0.3, { elite: true }) >= 8); assert(row('admin', 'rookie', 0.6) >= 9);
+  const s = new Football({ home, away, rng: seeded(2) }); let k = 0; while (s.phase !== 'over') { s.step(dt); s.events.length = 0; assert(++k < 120 * 3000, 'a game goes on even if nobody touches anything'); }
+}
+{ // the contest
+  const run = (id, seed, err) => { const s = new KickContest({ id, stat: 'spd', rng: seeded(seed) }), r = seeded(seed + 5); let k = 0, plan; while (s.phase !== 'over') { const u = s.user, i = s.input; i.mz = Math.abs(s.wind + s.aim) > 0.1 ? Math.sign(-s.wind - s.aim) : 0; if (s.phase === 'aim') { if (u.state !== 'wind') { if (!i.mz) { i.shoot = i.shootHeld = true; plan = IDEAL + (r() + r() - 1) * err; } } else if (u.t >= plan) i.shootHeld = false; } else i.shootHeld = false; s.step(dt); s.events.length = 0; assert(++k < 120 * 300); } return s.score[0]; };
+  const avg = (id, err) => { let a = 0; for (let g = 1; g <= 10; g++) a += run(id, g, err); return a / 10; }, good = avg('rook', 0.15), poor = avg('rook', 1.2); console.log('contest good', good, 'poor', poor); assert(good > poor && good <= PERFECT); assert.equal(avg('admin', 0.9), PERFECT);
+}
+{ // online: the guest sees the same game and can play it
+  const o = { home, away, online: true, period: 60 }, h = new Football({ ...o, rng: seeded(8) }), g = new Football({ ...o, rng: seeded(9) }); let td = 0, thrown = 0, out = [], plan = 0; for (let k = 0; k < 120 * 420 && h.phase !== 'over'; k++) {
+    if (k % 3 === 0) { const u = g.users[1], e = [], i = g.inputs[1]; let held = false; if (g.poss === 1) { if (g.phase === 'set' && g.ready) { if (k % 60 === 0) e.push('shoot'); } else if (g.phase === 'live' && g.ball.holder === u && u === g.qb && !g.ret) { if (u.state !== 'wind') { if (k > plan) { e.push('shoot'); plan = k + 90; } held = k < plan - 20; } else held = u.t < IDEAL; } } i.mx = g.poss === 1 && g.phase === 'live' && u !== g.qb ? -1 : 0; applyInput(h, JSON.parse(JSON.stringify({ k: 'in', i: [i.mx, 0, true, held], e, t: u.state === 'wind' ? u.t : 0 }))); }
+    h.step(dt); for (const e of h.events.splice(0)) { if (e.type === 'throw' && e.p.team === 1) thrown++; if (e.type === 'td') td++; out.push(packEvent(h, e)); } if (k % 3 === 2) { receive(g, JSON.parse(JSON.stringify(snapshot(h, out)))); out = []; } follow(g, dt); g.events.length = 0; assert(g.players.every((p) => Number.isFinite(p.x + p.z)));
+  } assert(thrown > 3 && td > 0); assert.deepEqual(g.score, h.score); receive(g, { p: [], b: 1, c: null }); receive(g, { c: Array(15).fill('x'), p: Array(8).fill(null), b: [99, -5, 'a'], e: [{ type: 'td' }, { type: '<b>' }, null] }); follow(g, dt); console.log('online: guest threw', thrown);
+}
+{ // challenges and saves
+  const ids = [...GOALS, ...ICE_GOALS, ...BALL_GOALS, ...GRID_GOALS].map((g) => g.id); assert.equal(new Set(ids).size, ids.length); const w = wallet({ coins: 0 }); assert.equal(w.gridGoals.length, 3); const s = play('rook', 'rookie', 3, 0.2), done = settle(w, gridTotals(s.players, 0, [21, 0], { online: false, difficulty: 'rookie' }), GRID_GOALS, 'gridGoals'); assert(done.length); assert.equal(w.coins, done.reduce((a, g) => a + g.coins, 0));
+  assert.equal(merge({ season: { grid: { titles: 2 } } }, { season: { grid: { titles: 1 } } }).season.grid.titles, 2);
+} console.log('football ok');

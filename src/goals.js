@@ -41,7 +41,21 @@ export const BALL_GOALS = [
   { id: 'b-shut', text: 'Win without letting in a run', coins: 120, ok: (g) => g.won && g.against === 0 },
   { id: 'b-legend', text: 'Beat a Legend bot', coins: 150, ok: (g) => g.won && !g.online && g.difficulty === 'legend' },
 ];
-export const goalById = (id) => GOALS.find((g) => g.id === id) || BALL_GOALS.find((g) => g.id === id) || ICE_GOALS.find((g) => g.id === id);
+export const GRID_GOALS = [
+  { id: 'f-td2', text: 'Score 2 touchdowns in a game', coins: 40, ok: (g) => g.td >= 2 },
+  { id: 'f-rec5', text: 'Catch 5 passes in a game', coins: 40, ok: (g) => g.rec >= 5 },
+  { id: 'f-win', text: 'Win a football game', coins: 50, ok: (g) => g.won },
+  { id: 'f-tkl5', text: 'Make 5 tackles in a game', coins: 50, ok: (g) => g.tkl >= 5 },
+  { id: 'f-int1', text: 'Intercept a pass', coins: 50, ok: (g) => g.int >= 1 },
+  { id: 'f-fg1', text: 'Kick a field goal in a game', coins: 60, ok: (g) => g.fg >= 1 },
+  { id: 'f-yds100', text: 'Gain 100 yards in a game', coins: 60, ok: (g) => g.yds >= 100 },
+  { id: 'f-by14', text: 'Win by 14 or more', coins: 80, ok: (g) => g.won && g.margin >= 14 },
+  { id: 'f-pro', text: 'Beat a Pro or Legend bot', coins: 90, ok: (g) => g.won && !g.online && g.difficulty !== 'rookie' },
+  { id: 'f-td3', text: 'Score 3 touchdowns with one player', coins: 90, ok: (g) => g.top >= 3 },
+  { id: 'f-sack2', text: 'Get 2 sacks in a game', coins: 120, ok: (g) => g.sack >= 2 },
+  { id: 'f-legend', text: 'Beat a Legend bot', coins: 150, ok: (g) => g.won && !g.online && g.difficulty === 'legend' },
+];
+export const goalById = (id) => GOALS.find((g) => g.id === id) || BALL_GOALS.find((g) => g.id === id) || ICE_GOALS.find((g) => g.id === id) || GRID_GOALS.find((g) => g.id === id);
 /** Three different real goals, whatever was saved. */
 export function activeGoals(saved, list = GOALS) {
   const a = [...new Set(Array.isArray(saved) ? saved : [])].filter((id) => list.some((g) => g.id === id)).slice(0, 3);
@@ -66,6 +80,11 @@ export function iceTotals(players, team, score, extra) {
 export function ballTotals(players, team, score, extra) {
   const t = { h: 0, hr: 0, r: 0, k: 0, sb: 0 }; let top = 0; for (const p of players) if (p.team === team) { for (const k in t) t[k] += p.stats[k]; top = Math.max(top, p.stats.hr); }
   return { ...t, top, against: score[1 - team], margin: score[team] - score[1 - team], won: score[team] > score[1 - team], ...extra };
+}
+/** The same for football. */
+export function gridTotals(players, team, score, extra) {
+  const t = { td: 0, yds: 0, rec: 0, tkl: 0, int: 0, sack: 0, fg: 0 }; let top = 0; for (const p of players) if (p.team === team) { for (const k in t) t[k] += p.stats[k]; top = Math.max(top, p.stats.td); }
+  return { ...t, top, margin: score[team] - score[1 - team], won: score[team] > score[1 - team], ...extra };
 }
 /** One team's totals for a finished game. */
 export function totals(players, team, score, extra) {

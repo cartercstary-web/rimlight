@@ -37,7 +37,7 @@ export const SKINS = [
   { id: 'nebula', name: 'Nebula', price: 0, vip: true, blurb: 'Wings made of stardust.', body: '#ffffff', bodyTex: 'stars', hair: '#ff7ae0', hairGlow: '#d030ff', shoe: '#ff9af0', shoeGlow: '#c030ff', eyes: '#8ff7ff', extra: 'wings', pattern: 'moons' },
 ].sort((a, b) => !!a.vip - !!b.vip || !!a.prize - !!b.prize || a.price - b.price);
 import { STARS } from './roster.js';
-import { activeGoals, ICE_GOALS, BALL_GOALS } from './goals.js';
+import { activeGoals, ICE_GOALS, BALL_GOALS, GRID_GOALS } from './goals.js';
 export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 export const START = 100;
 
@@ -45,7 +45,7 @@ export const START = 100;
 export function wallet(raw, all = false) { // all: the player has Unlimited, so they may be wearing things they never bought
   const w = raw && typeof raw === 'object' ? raw : {}, owned = new Set(['classic', ...(Array.isArray(w.owned) ? w.owned : [])].filter((id) => SKINS.some((s) => s.id === id && (all || !s.vip)))), wear = {};
   for (const [p, id] of Object.entries(w.wear && typeof w.wear === 'object' ? w.wear : {})) if (owned.has(id) || (all && SKINS.some((s) => s.id === id && !s.prize))) wear[p] = id;
-  return { coins: Number.isFinite(w.coins) ? Math.max(0, Math.min(9999999999, Math.floor(w.coins))) : START, owned: [...owned], wear, stars: STARS.map((s) => s.id).filter((id) => Array.isArray(w.stars) && w.stars.includes(id)), goals: activeGoals(w.goals), iceGoals: activeGoals(w.iceGoals, ICE_GOALS), ballGoals: activeGoals(w.ballGoals, BALL_GOALS) };
+  return { coins: Number.isFinite(w.coins) ? Math.max(0, Math.min(9999999999, Math.floor(w.coins))) : START, owned: [...owned], wear, stars: STARS.map((s) => s.id).filter((id) => Array.isArray(w.stars) && w.stars.includes(id)), goals: activeGoals(w.goals), iceGoals: activeGoals(w.iceGoals, ICE_GOALS), ballGoals: activeGoals(w.ballGoals, BALL_GOALS), gridGoals: activeGoals(w.gridGoals, GRID_GOALS) };
 }
 /** Coins for a finished game. */
 export function reward({ points, won, difficulty, online }) {

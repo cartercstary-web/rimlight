@@ -1,5 +1,5 @@
 // Browser-to-browser connection. PeerJS's free public service only introduces the two players; the game then runs directly between them.
-const ICE = globalThis.document?.body?.dataset.sport === 'hockey' ? 'ice-' : globalThis.document?.body?.dataset.sport === 'baseball' ? 'base-' : '';
+const ICE = globalThis.document?.body?.dataset.sport === 'hockey' ? 'ice-' : globalThis.document?.body?.dataset.sport === 'baseball' ? 'base-' : globalThis.document?.body?.dataset.sport === 'football' ? 'grid-' : '';
 const PRE = `rimlight-${ICE}v1-`, ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const cleanCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 // Random matches: whoever looks first waits at a numbered spot, and the next person to look finds that spot taken and joins them.
