@@ -1,0 +1,29 @@
+// Baseball over the internet: the host's game in small messages, and a guest copy that follows it smoothly. Same idea as hockey's sync.js.
+const r3 = (v) => Math.round((v || 0) * 1000) / 1000, num = (v, lo = -1e4, hi = 1e4) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0);
+const STATES = ['move', 'wind', 'throw', 'swing', 'dive', 'slide'], PH = ['change', 'set', 'pitch', 'live', 'trot', 'break', 'over'], ST = ['ab', 'h', 'hr', 'r', 'rbi', 'k', 'po', 'sb'], REF = ['p', 'by', 'to'], KIND = ['fast', 'curve', 'slow', 'heat'];
+const EV = new Set(['pitch', 'swing', 'hit', 'strike', 'ball', 'walk', 'foul', 'out', 'run', 'homer', 'base', 'steal', 'catch', 'pass', 'bounce', 'drop', 'half', 'buzzer', 'over', 'bunt', 'sign', 'kind']), idx = (s, p) => (p ? s.players.indexOf(p) : -1);
+const NEED = ['pitch', 'swing', 'hit', 'strike', 'walk', 'foul', 'out', 'run', 'homer', 'base', 'steal', 'drop', 'bunt', 'sign'];
+export function packEvent(s, e) { const o = { ...e }; for (const k of REF) if (o[k]) o[k] = idx(s, o[k]); if (e.p) o.streak = e.p.streak; if (o.v) o.v = r3(o.v); if (o.carry) o.carry = r3(o.carry); return o; }
+export function snapshot(s, events) {
+  const b = s.puck, q = s.pt, m = { k: 's', c: [s.q, PH.indexOf(s.phase), s.poss, s.score[0], s.score[1], s.outs, s.strikes, s.balls, idx(s, s.users[0]), idx(s, s.users[1]), idx(s, s.batter), r3(s.aim.x), r3(s.aim.y), KIND.indexOf(s.kind), s.bunt ? 1 : 0, r3(s.phaseT)], p: s.players.map((p) => [p.x, p.z, p.vx, p.vz, p.heading, STATES.indexOf(p.state), p.t, p.stamina, p.streak, p.deke, p.slap ? 1 : 0].map(r3)), b: [idx(s, b.holder), b.pass ? idx(s, b.pass.to) : -1, b.shot ? idx(s, b.shot.p) : -1, ...[b.x, b.y, b.z, b.vx, b.vy, b.vz].map(r3)], r: s.runners.map((r) => [idx(s, r.p), r.base, r.to]) };
+  if (q) m.q = [q.x, q.y, q.T, q.u, KIND.indexOf(q.kind)].map(r3); if (s.land) m.l = [s.land.x, s.land.z].map(r3); if (events.length) m.e = events; if (s.phase === 'over') m.st = s.players.map((p) => ST.map((k) => p.stats[k])); return m;
+}
+export function receive(s, m) {
+  if (!Array.isArray(m.p) || m.p.length !== 8 || !Array.isArray(m.b) || !Array.isArray(m.c)) return; const c = m.c.map((v) => num(v)), P = s.players, at = (i) => P[i] || null, own = (i, t) => (at(i)?.team === t ? at(i) : P[t * 3]);
+  s.q = c[0]; s.phase = PH[c[1]] || 'set'; s.poss = c[2] ? 1 : 0; s.score = [c[3], c[4]]; s.outs = num(c[5], 0, 3); s.strikes = num(c[6], 0, 3); s.balls = num(c[7], 0, 4); s.users = [own(c[8], 0), own(c[9], 1)]; s.batter = at(c[10]); s.aim = { x: num(c[11], -2, 2), y: num(c[12], -2, 2) }; s.kind = KIND[c[13]] || 'fast'; s.bunt = !!c[14]; s.phaseT = c[15];
+  m.p.forEach((a, i) => { const p = P[i], v = Array.from({ length: 11 }, (_, j) => num(a?.[j])), st = STATES[v[5]] || 'move'; if (st !== p.state || Math.abs(p.t - v[6]) > 0.09) p.t = v[6]; p.state = st; p.stamina = num(v[7], 0, 1); p.streak = v[8]; p.deke = num(v[9], 0, 4); p.slap = !!v[10]; p.net = { x: v[0], z: v[1], vx: v[2], vz: v[3], h: v[4], age: 0 }; });
+  const b = s.puck, w = m.b.map((v) => num(v)); b.holder = at(w[0]); b.pass = at(w[1]) ? { to: at(w[1]) } : null; b.shot = at(w[2]) ? { p: at(w[2]) } : null; b.away = { x: w[3] || 0, y: w[4] || 0, z: w[5] || 0, vx: w[6] || 0, vy: w[7] || 0, vz: w[8] || 0, age: 0 };
+  s.runners = (Array.isArray(m.r) ? m.r : []).slice(0, 4).map((r) => ({ p: at(num(r?.[0])), base: num(r?.[1], 0, 4), to: num(r?.[2], 0, 4), s: 0 })).filter((r) => r.p); s.land = Array.isArray(m.l) ? { x: num(m.l[0]), z: num(m.l[1]) } : null; if (Array.isArray(m.q)) { const q = m.q.map((v) => num(v)); s.pt = { x: q[0], y: q[1], T: num(q[2], 0.4, 2), u: q[3], kind: KIND[q[4]] || 'fast' }; } else s.pt = null;
+  if (Array.isArray(m.st)) P.forEach((p, i) => ST.forEach((k, j) => (p.stats[k] = num(m.st[i]?.[j], 0, 99999))));
+  if (Array.isArray(m.e)) for (const e of m.e.slice(0, 40)) { if (!e || !EV.has(e.type)) continue; const o = { ...e }; for (const k of REF) if (k in o) o[k] = at(o[k]); if (NEED.includes(o.type) && !o.p) continue; if (o.p && 'streak' in o) o.p.streak = num(o.streak); if (o.type === 'run') { o.pts = num(o.pts, 1, 100); o.team = o.team ? 1 : 0; } for (const k of ['n', 'q', 'carry']) if (k in o) o[k] = num(o[k], 0, 999); s.events.push(o); }
+}
+export function follow(s, dt) {
+  const b = s.puck, i = s.inputs[1]; s.time += dt; if (s.pt) s.pt.u += dt * 0.62 / s.pt.T; if (s.poss === 0 && s.phase === 'set') { s.aim.x = Math.max(-1.5, Math.min(1.5, s.aim.x + i.mx * dt * 2.6)); s.aim.y = Math.max(-1.4, Math.min(1.4, s.aim.y - i.mz * dt * 2.6)); }
+  for (const p of s.players) {
+    const n = p.net; if (!n) continue; n.age = Math.min(n.age + dt, 0.2); if (p.state === 'wind' && p === s.batter) p.t = s.pt ? s.pt.u : 0; else if (p.state !== 'move') p.t += dt; const tx = n.x + n.vx * n.age, tz = n.z + n.vz * n.age, far = Math.hypot(tx - p.x, tz - p.z), k = far > 3.5 ? 1 : 1 - Math.exp(-dt * 18);
+    p.vx = n.vx; p.vz = n.vz; p.heading += Math.atan2(Math.sin(n.h - p.heading), Math.cos(n.h - p.heading)) * k; p.x += (tx - p.x) * k; p.z += (tz - p.z) * k;
+  }
+  const n = b.away; if (!n) return; if (b.holder) return s.stepBall(dt); n.age += dt; if (n.age < 0.2) { n.vy -= s.pt ? 0 : 9.8 * dt; n.x += n.vx * dt; n.z += n.vz * dt; n.y = Math.max(0.1, n.y + n.vy * dt); }
+  const k = Math.hypot(n.x - b.x, n.y - b.y, n.z - b.z) > 3 ? 1 : 1 - Math.exp(-dt * 20); b.vx = n.vx; b.vy = n.vy; b.vz = n.vz; b.x += n.vx * dt; b.z += n.vz * dt; b.x += (n.x - b.x) * k; b.y += (n.y - b.y) * k; b.z += (n.z - b.z) * k;
+}
+export function applyInput(s, m) { const i = s.inputs[1]; if (!Array.isArray(m.i)) return; i.mx = num(m.i[0], -1, 1); i.mz = num(m.i[1], -1, 1); i.sprint = !!m.i[2]; const was = i.shootHeld; i.shootHeld = !!m.i[3]; if (was && !i.shootHeld) i.relT = num(m.t, 0, 1); if (Array.isArray(m.e)) for (const e of ['shoot', 'slap', 'pass', 'cross']) if (m.e.includes(e)) i[e] = true; }

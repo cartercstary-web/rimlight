@@ -27,7 +27,21 @@ export const ICE_GOALS = [
   { id: 'i-shut', text: 'Win without letting in a goal', coins: 120, ok: (g) => g.won && g.against === 0 },
   { id: 'i-legend', text: 'Beat a Legend bot', coins: 150, ok: (g) => g.won && !g.online && g.difficulty === 'legend' },
 ];
-export const goalById = (id) => GOALS.find((g) => g.id === id) || ICE_GOALS.find((g) => g.id === id);
+export const BALL_GOALS = [
+  { id: 'b-hr1', text: 'Hit a home run', coins: 40, ok: (g) => g.hr >= 1 },
+  { id: 'b-hit5', text: 'Get 5 hits in a game', coins: 40, ok: (g) => g.h >= 5 },
+  { id: 'b-win', text: 'Win a baseball game', coins: 50, ok: (g) => g.won },
+  { id: 'b-k3', text: 'Strike out 3 batters in a game', coins: 50, ok: (g) => g.k >= 3 },
+  { id: 'b-sb1', text: 'Steal a base', coins: 50, ok: (g) => g.sb >= 1 },
+  { id: 'b-run5', text: 'Score 5 runs in a game', coins: 60, ok: (g) => g.r >= 5 },
+  { id: 'b-two', text: 'Hit 2 home runs with one player', coins: 60, ok: (g) => g.top >= 2 },
+  { id: 'b-by4', text: 'Win by 4 or more', coins: 80, ok: (g) => g.won && g.margin >= 4 },
+  { id: 'b-pro', text: 'Beat a Pro or Legend bot', coins: 90, ok: (g) => g.won && !g.online && g.difficulty !== 'rookie' },
+  { id: 'b-hr4', text: 'Hit 4 home runs in a game', coins: 90, ok: (g) => g.hr >= 4 },
+  { id: 'b-shut', text: 'Win without letting in a run', coins: 120, ok: (g) => g.won && g.against === 0 },
+  { id: 'b-legend', text: 'Beat a Legend bot', coins: 150, ok: (g) => g.won && !g.online && g.difficulty === 'legend' },
+];
+export const goalById = (id) => GOALS.find((g) => g.id === id) || BALL_GOALS.find((g) => g.id === id) || ICE_GOALS.find((g) => g.id === id);
 /** Three different real goals, whatever was saved. */
 export function activeGoals(saved, list = GOALS) {
   const a = [...new Set(Array.isArray(saved) ? saved : [])].filter((id) => list.some((g) => g.id === id)).slice(0, 3);
@@ -47,6 +61,11 @@ export function settle(w, game, list = GOALS, key = 'goals') {
 export function iceTotals(players, team, score, extra) {
   const t = { g: 0, a: 0, sog: 0, hit: 0, stl: 0 }; let top = 0, against = 0; for (const p of players) if (p.team === team) { for (const k in t) t[k] += p.stats[k]; top = Math.max(top, p.stats.g); } else against += p.stats.g;
   return { ...t, top, against, margin: score[team] - score[1 - team], won: score[team] > score[1 - team], ...extra };
+}
+/** The same for baseball. */
+export function ballTotals(players, team, score, extra) {
+  const t = { h: 0, hr: 0, r: 0, k: 0, sb: 0 }; let top = 0; for (const p of players) if (p.team === team) { for (const k in t) t[k] += p.stats[k]; top = Math.max(top, p.stats.hr); }
+  return { ...t, top, against: score[1 - team], margin: score[team] - score[1 - team], won: score[team] > score[1 - team], ...extra };
 }
 /** One team's totals for a finished game. */
 export function totals(players, team, score, extra) {

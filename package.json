@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node test/green.test.js && node test/teams.test.js && node test/buzzer.test.js && node test/fifty.test.js && node test/replay.test.js && node test/nevermiss.test.js && node test/skins.test.js && node test/goals.test.js && node test/season.test.js && node test/custom.test.js && node test/account.test.js && node test/mates.test.js && node test/extras.test.js && node test/hockey.test.js && node test/hockeyplus.test.js && node test/orders.test.js && { node test/online.test.js & o=$!; node test/sim.test.js ai & a=$!; node test/sim.test.js rookie & b=$!; node test/sim.test.js pro & c=$!; node test/sim.test.js legend & d=$!; wait $a && wait $b && wait $c && wait $d && wait $o; }"
+    "test": "node test/green.test.js && node test/teams.test.js && node test/buzzer.test.js && node test/fifty.test.js && node test/replay.test.js && node test/nevermiss.test.js && node test/skins.test.js && node test/goals.test.js && node test/season.test.js && node test/custom.test.js && node test/account.test.js && node test/mates.test.js && node test/extras.test.js && node test/hockey.test.js && node test/hockeyplus.test.js && node test/orders.test.js && node test/baseball.test.js && { node test/online.test.js & o=$!; node test/sim.test.js ai & a=$!; node test/sim.test.js rookie & b=$!; node test/sim.test.js pro & c=$!; node test/sim.test.js legend & d=$!; wait $a && wait $b && wait $c && wait $d && wait $o; }"
   },
   "dependencies": {
     "@fontsource/barlow": "^6.0.0",
