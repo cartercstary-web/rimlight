@@ -5,7 +5,7 @@ import './style.css';
 import * as THREE from 'three';
 import { newSeason, advance, opponent, played, standings, loadSeason, GAMES } from './season.js';
 import { goalById, settle, totals, iceTotals, ICE_GOALS, GOALS as COURT_GOALS } from './goals.js';
-import { ROSTER, STARS, ADMIN, TEAMS, byId, setCustom, teamById, boosted, rivals, colorGap } from './roster.js';
+import { ROSTER, STARS, VIPS, ADMIN, TEAMS, byId, setCustom, teamById, boosted, rivals, colorGap } from './roster.js';
 import { FRESH, TONES, HAIR_COLORS, SHOES, STATS, BUDGET, MIN, MAX, clean, cleanName, spent, train, toPlayer, forOnline } from './custom.js';
 import { Sim, METER as COURT_METER, IDEAL as COURT_IDEAL, HOOP_X } from './sim.js';
 import { Shootout, RACKS, BALLS, PERFECT as COURT_PERFECT, worth as courtWorth, prize as courtPrize } from './shootout.js';
@@ -14,6 +14,7 @@ import { IceShootout, PERFECT as ICE_PERFECT, worth as iceWorth, prize as icePri
 import { Skater, makePuck } from './hockey/skater.js';
 import { buildRink } from './hockey/rink.js';
 import * as iceSync from './hockey/sync.js';
+import { LINK, PRICE } from './unlimited.js';
 import { SKINS, wallet, reward, buy, sign, wear, skinById } from './skins.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Recorder, sample, speed } from './replay.js';
@@ -29,20 +30,22 @@ const ICE = document.body.dataset.sport === 'hockey', { snapshot, receive, follo
 const METER = ICE ? ICE_METER : COURT_METER, IDEAL = ICE ? ICE_IDEAL : COURT_IDEAL, PERFECT = ICE ? ICE_PERFECT : COURT_PERFECT, ballWorth = ICE ? iceWorth : courtWorth, shootPrize = ICE ? icePrize : courtPrize, BEST = ICE ? 'bestIce' : 'best3', WIND = ICE ? 'wind' : 'shoot', LAST = ICE ? 3 : 4;
 const makeFigure = (d, team, skin, goalie) => (ICE ? new Skater(d, team, skin, goalie) : new Figure(d, team, skin)), makePlace = (world, id) => (ICE ? buildRink(world, id) : buildCourt(world, id));
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const KEYS = ICE ? [['W A S D', 'Skate'], ['E', 'Shoot. Hold, then let go in the green. Without the puck: body check'], ['R', 'Pass toward the way you are skating. Without the puck: poke it away'], ['Q', 'Deke around someone. On defense: switch player'], ['Shift', 'Sprint'], ['Mouse', 'Right-click also shoots, left-click also passes'], ['Esc or P', 'Pause'], ['F', 'Full screen on or off'], ['M', 'Sound on or off']] : [['W A S D', 'Move'], ['E', 'Shoot. Hold, then let go in the green. Near the basket: layup or dunk. On defense: jump to block'], ['R', 'Pass toward the way you are moving. If they are near the rim, it is an alley-oop. On defense: steal'], ['Q', 'Crossover. On defense: switch player'], ['Shift', 'Sprint'], ['Mouse', 'Right-click also shoots, left-click also passes'], ['Esc or P', 'Pause'], ['F', 'Full screen on or off'], ['M', 'Sound on or off']];
-const TOUCH_KEYS = ICE ? [['Stick', 'Skate. Push past the ring to sprint'], ['Shoot', 'Hold, then let go in the green'], ['Pass', 'Passes the way you are skating'], ['Deke', 'Slip around someone'], ['Hit', 'Without the puck: body check'], ['Poke', 'Without the puck: knock it away'], ['Switch', 'On defense: change player']] : [['Stick', 'Move. Push past the ring to sprint'], ['Shoot', 'Hold, then let go in the green. Near the basket: layup or dunk'], ['Pass', 'Passes the way you are moving'], ['Crossover', 'Shake off your defender'], ['Block', 'On defense: jump to block'], ['Steal', 'On defense: go for the ball'], ['Switch', 'On defense: change player']];
+const KEYS = ICE ? [['W A S D', 'Skate'], ['E', 'Shoot. Hold, then let go in the green. Without the puck: body check'], ['1', 'Slap shot, much faster. Hold to wind up, then let go in the green'], ['R', 'Pass toward the way you are skating. Without the puck: poke it away'], ['Q', 'Deke around someone. On defense: switch player'], ['Shift', 'Sprint'], ['Mouse', 'Right-click also shoots, left-click also passes'], ['Esc or P', 'Pause'], ['F', 'Full screen on or off'], ['M', 'Sound on or off']] : [['W A S D', 'Move'], ['E', 'Shoot. Hold, then let go in the green. Near the basket: layup or dunk. On defense: jump to block'], ['R', 'Pass toward the way you are moving. If they are near the rim, it is an alley-oop. On defense: steal'], ['Q', 'Crossover. On defense: switch player'], ['Shift', 'Sprint'], ['Mouse', 'Right-click also shoots, left-click also passes'], ['Esc or P', 'Pause'], ['F', 'Full screen on or off'], ['M', 'Sound on or off']];
+const TOUCH_KEYS = ICE ? [['Stick', 'Skate. Push past the ring to sprint'], ['Shoot', 'Hold, then let go in the green'], ['Slap shot', 'Much faster. Hold to wind up, then let go'], ['Pass', 'Passes the way you are skating'], ['Deke', 'Slip around someone'], ['Hit', 'Without the puck: body check'], ['Poke', 'Without the puck: knock it away'], ['Switch', 'On defense: change player']] : [['Stick', 'Move. Push past the ring to sprint'], ['Shoot', 'Hold, then let go in the green. Near the basket: layup or dunk'], ['Pass', 'Passes the way you are moving'], ['Crossover', 'Shake off your defender'], ['Block', 'On defense: jump to block'], ['Steal', 'On defense: go for the ball'], ['Switch', 'On defense: change player']];
 // Phones and tablets get a thumb stick and buttons. Computers never do, touchscreen laptops included. iPads call themselves Macs, but no Mac has a touchscreen.
 const touch = /Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 document.body.classList.toggle('touch', touch); document.querySelector('.keys').innerHTML = (touch ? TOUCH_KEYS : KEYS).map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join('');
 
-let saved = {}; try { saved = JSON.parse(localStorage.getItem('rimlight') || '{}'); } catch { /* storage blocked */ }
-const opt = { difficulty: ['rookie', 'pro', 'legend'].includes(saved.difficulty) ? saved.difficulty : 'rookie', quarter: [60, 120, 180].includes(saved.quarter) ? saved.quarter : 60, pick: ROSTER.some((p) => p.id === saved.pick) ? saved.pick : 'rook', star: STARS.some((p) => p.id === saved.pick) ? saved.pick : null, team: teamById(saved.team) ? saved.team : 'tide', map: Object.hasOwn(MAPS, saved.map) ? saved.map : 'rooftop', replays: saved.replays !== false, foe: 'bot', met: saved.met === true, mates: Array.isArray(saved.mates) ? saved.mates.filter((x) => typeof x === 'string').slice(0, 2) : [], best3: Number.isInteger(saved.best3) ? Math.max(0, Math.min(COURT_PERFECT, saved.best3)) : 0, bestIce: Number.isInteger(saved.bestIce) ? Math.max(0, Math.min(ICE_PERFECT, saved.bestIce)) : 0 };
-// Coins and skins live in this browser. Always reread before changing, so two open tabs cannot undo each other.
+// Unlimited opens everything without writing it into the save, so coins and unlocks you earned stay your own.
 let unlocked = 0, checking = false; // 1: only the locked player. 2: every skin, every star and a billion coins as well
-let purse; const readPurse = () => { let r = null; try { r = JSON.parse(localStorage.getItem('rimlight-shop')); } catch { r = purse; } purse = wallet(r); if (unlocked > 1) { purse.owned = SKINS.map((s) => s.id); purse.stars = STARS.map((s) => s.id); } if (unlocked > 1) purse.coins = Math.max(purse.coins, 1e9); else if (!checking && purse.coins >= 1e9) purse.coins %= 1e9; return purse; };
+const PAID = [...STARS, ...VIPS], vip = () => unlocked > 1 || !!cloud.who?.vip || +cloud.who?.admin > 1, hasStar = (id) => purse.stars.includes(id) || (vip() && PAID.some((p) => p.id === id)), hasSkin = (id) => purse.owned.includes(id) || (vip() && SKINS.some((s) => s.id === id && !s.prize));
+let saved = {}; try { saved = JSON.parse(localStorage.getItem('rimlight') || '{}'); } catch { /* storage blocked */ }
+const opt = { difficulty: ['rookie', 'pro', 'legend'].includes(saved.difficulty) ? saved.difficulty : 'rookie', quarter: [60, 120, 180].includes(saved.quarter) ? saved.quarter : 60, pick: ROSTER.some((p) => p.id === saved.pick) ? saved.pick : 'rook', star: PAID.some((p) => p.id === saved.pick) ? saved.pick : null, team: teamById(saved.team) ? saved.team : 'tide', map: Object.hasOwn(MAPS, saved.map) && (!MAPS[saved.map].vip || vip()) ? saved.map : 'rooftop', replays: saved.replays !== false, foe: 'bot', met: saved.met === true, mates: Array.isArray(saved.mates) ? saved.mates.filter((x) => typeof x === 'string').slice(0, 2) : [], best3: Number.isInteger(saved.best3) ? Math.max(0, Math.min(COURT_PERFECT, saved.best3)) : 0, bestIce: Number.isInteger(saved.bestIce) ? Math.max(0, Math.min(ICE_PERFECT, saved.bestIce)) : 0 };
+// Coins and skins live in this browser. Always reread before changing, so two open tabs cannot undo each other.
+let purse; const readPurse = () => { let r = null; try { r = JSON.parse(localStorage.getItem('rimlight-shop')); } catch { r = purse; } purse = wallet(r, vip() || checking); if (unlocked > 1) { purse.owned = SKINS.map((s) => s.id); purse.stars = STARS.map((s) => s.id); } if (unlocked > 1) purse.coins = Math.max(purse.coins, 1e9); else if (!checking && purse.coins >= 1e9) purse.coins %= 1e9; return purse; };
 const savePurse = () => { try { localStorage.setItem('rimlight-shop', JSON.stringify(purse)); } catch { /* storage blocked */ } showCoins(); };
 const showCoins = () => document.querySelectorAll('.coins').forEach((e) => (e.textContent = `${purse.coins.toLocaleString('en-US')} coin${purse.coins === 1 ? '' : 's'}`));
-const worn = (p) => purse.wear[p] || 'classic'; readPurse(); showCoins(); if (purse.stars.includes(opt.star)) opt.pick = opt.star; delete opt.star;
+const worn = (p) => purse.wear[p] || 'classic'; readPurse(); showCoins(); if (hasStar(opt.star)) opt.pick = opt.star; delete opt.star;
 // Your homemade player, kept in this browser
 let myOwn = null; try { const x = JSON.parse(localStorage.getItem('rimlight-me') || 'null'); if (x) myOwn = clean(x); } catch { /* nothing saved */ }
 if (myOwn) { setCustom('me', toPlayer(myOwn, 'me')); if (saved.pick === 'me') opt.pick = 'me'; }
@@ -79,7 +82,7 @@ let sim, figs = [], show, showId, slow = 0, shake = 0, freezeT = 0, gradeT = 0, 
 const showP = { x: 0, y: 0, z: 0, vx: 0, vz: 0, heading: 0.35, state: 'move', t: 0, side: -1, sideV: -1, phase: 0, passT: 0 };
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 // Everyone you can put on the court: the starting players, stars you unlocked, your own player, and Admin if you have him.
-const bench = () => [...ROSTER, ...STARS.filter((s) => purse.stars.includes(s.id)), ...(myOwn ? [byId('me')] : []), ...(unlocked ? [ADMIN] : [])].filter((p) => p.id !== opt.pick);
+const bench = () => [...ROSTER, ...PAID.filter((s) => hasStar(s.id)), ...(myOwn ? [byId('me')] : []), ...(unlocked ? [ADMIN] : [])].filter((p) => p.id !== opt.pick);
 const chosen = () => { const b = bench(); return opt.mates.filter((id) => b.some((p) => p.id === id)); };
 let seasonGame = false, watching = false; // the computer plays both teams and you sit back
 // The five ball racks in the 3-point contest. Each ball disappears once it's been shot.
@@ -135,10 +138,10 @@ function renderCard() {
   const tm = teamById(opt.team), who = mode === 'maker' ? 'me' : mode === 'shop' && shopping !== 'skins' ? (shopping === 'squad' ? tryM : tryP) : opt.pick, d = boosted(byId(who), tm.stat), r = d.r;
   const h = ICE && hockeyStats(byId(who), tm.stat);
   $('card').innerHTML = `<div class="role">${ICE ? roleOf(h) : d.role}, "${d.tag}"</div><h2>${d.name}</h2><p>${ICE ? iceBlurb(h) : d.blurb}</p>` + (ICE ? Object.keys(h).map((k) => [LABEL[k], h[k]]) : [['Three', r.three], ['Mid-range', r.mid], ['Finishing', r.fin], ['Speed', r.spd], ['Handles', r.hnd], ['Defense', r.def], ['Rebounds', r.reb]]).map(([n, v]) => `<div class="rt"><span>${n}</span><i style="--v:${v}%;--c:${v >= 85 ? '#3ddc84' : v >= 60 ? 'var(--gold)' : '#e2694d'}"></i><b>${v}</b></div>`).join('');
-  const star = STARS.find((s) => s.id === opt.pick), more = $('more'); more.setAttribute('aria-checked', !!star); more.tabIndex = star ? 0 : -1; more.lastChild.textContent = star ? star.name.split(' ')[0] : 'More'; more.setAttribute('aria-label', star ? `${star.name}. Change star player` : 'More players'); if (star && more.dataset.star !== star.id) { more.dataset.star = star.id; portraits([star], more.querySelector('canvas')); }
+  const star = PAID.find((s) => s.id === opt.pick), more = $('more'); more.setAttribute('aria-checked', !!star); more.tabIndex = star ? 0 : -1; more.lastChild.textContent = star ? star.name.split(' ')[0] : 'More'; more.setAttribute('aria-label', star ? `${star.name}. Change star player` : 'More players'); if (star && more.dataset.star !== star.id) { more.dataset.star = star.id; portraits([star], more.querySelector('canvas')); }
   { const b = $('mine'), on = opt.pick === 'me'; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; b.lastChild.textContent = myOwn ? myOwn.name.split(' ')[0] : 'Create'; b.setAttribute('aria-label', myOwn ? `${myOwn.name}, your player. Play or change` : 'Make your own player'); b.classList.toggle('made', !!myOwn); }
   document.querySelectorAll('#roster button[data-id]').forEach((b) => { const on = b.dataset.id === opt.pick; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
-  startText(); document.querySelectorAll('fieldset').forEach((f) => f.querySelectorAll('button').forEach((b) => { const on = String(opt[f.dataset.k]) === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }));
+  startText(); $('maps').classList.toggle('open', vip()); document.querySelectorAll('fieldset').forEach((f) => f.querySelectorAll('button').forEach((b) => { const on = String(opt[f.dataset.k]) === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }));
   { const s = chosen().map((id) => byId(id).name.split(' ')[0]); $('mates').textContent = s.length ? s.join(' + ') + (s.length < 2 ? ' + random' : '') : 'Random'; }
   $('tname').textContent = tm.name; $('tperk').textContent = `Whole squad: ${perkOf(tm)}`;
   document.querySelectorAll('#teams button').forEach((b) => { const on = b.dataset.id === opt.team; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
@@ -206,7 +209,7 @@ function drawShop() { // the chosen player wearing each skin
   const W = 220, H = 150, d = byId(opt.pick), tm = teamById(opt.team), rt = new THREE.WebGLRenderer({ antialias: true, alpha: true }); rt.setSize(W, H); rt.toneMapping = THREE.ACESFilmicToneMapping;
   const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(17, W / H, 0.1, 20), l = new THREE.DirectionalLight('#fff', 2.6); l.position.set(2, 3, 4); s.add(new THREE.HemisphereLight('#ffe2c8', '#4a5270', 2), l);
   const people = shopping !== 'skins', pals = shopping === 'squad'; $('sgrid').classList.toggle('people', people); $('sgrid').setAttribute('role', pals ? 'group' : 'radiogroup'); $('shname').textContent = pals ? 'Choose your teammates' : people ? 'Star players' : 'Skin shop'; $('scash').hidden = pals; $('spals').hidden = !pals; $('srand').hidden = !pals; $('sback').hidden = pals;
-  $('sgrid').replaceChildren(...(pals ? bench() : people ? STARS : SKINS).map((k) => {
+  $('sgrid').replaceChildren(...(pals ? bench() : people ? PAID : SKINS).map((k) => {
     const f = people ? makeFigure(k, tm, pals ? worn(k.id) : undefined) : makeFigure(d, tm, k.id); s.add(f.root); const p = { ...showP, heading: 0.3 }; for (let i = 0; i < 20; i++) f.update(p, { ball: { x: 0, y: 1, z: 1 } }, 0.05, 0);
     const y = (ICE ? 1.45 : 1.62) * f.s; c.position.set(0, y + 0.05, 2.7); c.lookAt(0, y, 0); rt.render(s, c);
     const b = document.createElement('button'), cv = document.createElement('canvas'), n = document.createElement('span'), t = document.createElement('small'); cv.width = W; cv.height = H; cv.getContext('2d').drawImage(rt.domElement, 0, 0); f.dispose();
@@ -216,10 +219,10 @@ function drawShop() { // the chosen player wearing each skin
 }
 const NAMES = { three: 'Three', mid: 'Mid-range', fin: 'Finishing', spd: 'Speed', hnd: 'Handles', def: 'Defense', reb: 'Rebounds' };
 function renderPlayers(said) {
-  const k = byId(tryP), has = purse.stars.includes(k.id), on = opt.pick === k.id, short = k.price - purse.coins, first = k.name.split(' ')[0], h = ICE && hockeyStats(k), best = Object.entries(h || k.r).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, v]) => `${(ICE ? LABEL : NAMES)[n]} ${v}`).join(', '); showCoins();
-  $('sname').textContent = k.name; $('sblurb').textContent = said || `${ICE ? roleOf(h) : k.role}. ${best}. ${!has && short > 0 ? `You need ${short} more coin${short === 1 ? '' : 's'}.` : ICE ? '' : k.blurb}`;
-  $('sbuy').textContent = on ? `Playing as ${first}` : has ? `Play as ${first}` : `Unlock for ${k.price} coins`; $('sbuy').disabled = on || (!has && short > 0);
-  $('sgrid').querySelectorAll('button').forEach((b) => { const s = byId(b.dataset.id), sel = s.id === k.id; b.setAttribute('aria-checked', sel); b.tabIndex = sel ? 0 : -1; b.querySelector('small').textContent = opt.pick === s.id ? 'Playing' : purse.stars.includes(s.id) ? 'Unlocked' : `${s.price} coins`; });
+  const k = byId(tryP), has = hasStar(k.id), on = opt.pick === k.id, extra = VIPS.includes(k), short = k.price - purse.coins, first = k.name.split(' ')[0], h = ICE && hockeyStats(k), best = Object.entries(h || k.r).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, v]) => `${(ICE ? LABEL : NAMES)[n]} ${v}`).join(', '); showCoins();
+  $('sname').textContent = k.name; $('sblurb').textContent = said || `${ICE ? roleOf(h) : k.role}. ${best}. ${!has && extra ? 'Comes with Mega Sports Unlimited.' : !has && short > 0 ? `You need ${short} more coin${short === 1 ? '' : 's'}.` : ICE ? '' : k.blurb}`;
+  $('sbuy').textContent = on ? `Playing as ${first}` : has ? `Play as ${first}` : extra ? 'See Unlimited' : `Unlock for ${k.price} coins`; $('sbuy').disabled = on || (!has && short > 0);
+  $('sgrid').querySelectorAll('button').forEach((b) => { const s = byId(b.dataset.id), sel = s.id === k.id; b.setAttribute('aria-checked', sel); b.tabIndex = sel ? 0 : -1; b.querySelector('small').textContent = opt.pick === s.id ? 'Playing' : hasStar(s.id) ? 'Unlocked' : s.price ? `${s.price} coins` : 'Unlimited'; });
   renderCard();
 }
 // Pick up to two teammates. Choosing a third swaps out the first one.
@@ -236,20 +239,20 @@ $('srand').onclick = () => { opt.mates = []; save(); sfx.ui(); renderSquad(); };
 function renderShop(said) {
   if (shopping === 'squad') return renderSquad();
   if (shopping === 'players') return renderPlayers(said);
-  const k = skinById(tryOn), has = purse.owned.includes(k.id), on = worn(opt.pick) === k.id, short = k.price - purse.coins, first = byId(opt.pick).name.split(' ')[0]; showCoins();
-  $('sname').textContent = k.name; $('sblurb').textContent = said || (!has && short > 0 ? `${k.blurb} You need ${short} more coin${short === 1 ? '' : 's'}.` : k.blurb);
-  $('sbuy').textContent = on ? `${first} is wearing it` : has ? `Wear it on ${first}` : k.prize ? 'Win a season to get it' : `Buy for ${k.price} coins`; $('sbuy').disabled = on || (!has && (k.prize || short > 0));
-  $('sgrid').querySelectorAll('button').forEach((b) => { const s = skinById(b.dataset.id), sel = s.id === k.id; b.setAttribute('aria-checked', sel); b.tabIndex = sel ? 0 : -1; b.querySelector('small').textContent = worn(opt.pick) === s.id ? 'Wearing' : purse.owned.includes(s.id) ? 'Owned' : s.prize ? 'Season prize' : `${s.price} coins`; });
+  const k = skinById(tryOn), has = hasSkin(k.id), on = worn(opt.pick) === k.id, short = k.price - purse.coins, first = byId(opt.pick).name.split(' ')[0]; showCoins();
+  $('sname').textContent = k.name; $('sblurb').textContent = said || (!has && k.vip ? `${k.blurb} Comes with Mega Sports Unlimited.` : !has && short > 0 ? `${k.blurb} You need ${short} more coin${short === 1 ? '' : 's'}.` : k.blurb);
+  $('sbuy').textContent = on ? `${first} is wearing it` : has ? `Wear it on ${first}` : k.prize ? 'Win a season to get it' : k.vip ? 'See Unlimited' : `Buy for ${k.price} coins`; $('sbuy').disabled = on || (!has && (k.prize || short > 0));
+  $('sgrid').querySelectorAll('button').forEach((b) => { const s = skinById(b.dataset.id), sel = s.id === k.id; b.setAttribute('aria-checked', sel); b.tabIndex = sel ? 0 : -1; b.querySelector('small').textContent = worn(opt.pick) === s.id ? 'Wearing' : hasSkin(s.id) ? 'Owned' : s.prize ? 'Season prize' : s.vip ? 'Unlimited' : `${s.price} coins`; });
   renderCard();
 }
-function openPlayers() { initAudio(); sfx.ui(); readPurse(); shopping = 'players'; if (STARS.some((s) => s.id === opt.pick)) tryP = opt.pick; setMode('shop'); drawShop(); renderShop(); }
+function openPlayers() { initAudio(); sfx.ui(); readPurse(); shopping = 'players'; if (PAID.some((s) => s.id === opt.pick)) tryP = opt.pick; setMode('shop'); drawShop(); renderShop(); }
 $('shopgo').onclick = () => { initAudio(); sfx.ui(); readPurse(); shopping = 'skins'; tryOn = worn(opt.pick); setMode('shop'); drawShop(); renderShop(); };
 const leaveShop = () => { sfx.ui(); setMode('select'); renderCard(); $(shopping === 'players' ? 'more' : shopping === 'squad' ? 'mateg' : 'shopgo').focus(); }; $('sback').onclick = leaveShop; $('hockey').onclick = () => { location.href = '/hockey/'; }; // each sport is its own page
 $('sbuy').onclick = () => { // buying puts it straight on
   if (shopping === 'squad') return leaveShop();
-  readPurse(); if (shopping === 'players') { const s = byId(tryP), had = purse.stars.includes(s.id); if (!had && !sign(purse, s.id)) return renderShop(); savePurse(); opt.pick = s.id; save(); had ? sfx.ui() : sfx.perfect(); if (show) show.cheer = 1.4; return renderShop(had ? '' : `You unlocked ${s.name}. Press Back to start a game.`); }
-  const k = skinById(tryOn), had = purse.owned.includes(k.id); if (!had && !buy(purse, k.id)) return renderShop();
-  wear(purse, opt.pick, k.id); savePurse(); had ? sfx.ui() : sfx.perfect(); if (show) show.cheer = 1.4; renderShop(had ? '' : `You bought ${k.name}. It works on every player you pick.`);
+  readPurse(); if (shopping === 'players') { const s = byId(tryP), had = hasStar(s.id); if (!had && VIPS.includes(s)) return openU(); if (!had && !sign(purse, s.id)) return renderShop(); savePurse(); opt.pick = s.id; save(); had ? sfx.ui() : sfx.perfect(); if (show) show.cheer = 1.4; return renderShop(had ? '' : `You unlocked ${s.name}. Press Back to start a game.`); }
+  const k = skinById(tryOn), had = hasSkin(k.id); if (!had && k.vip) return openU(); if (!had && !buy(purse, k.id)) return renderShop();
+  wear(purse, opt.pick, k.id, vip()); savePurse(); had ? sfx.ui() : sfx.perfect(); if (show) show.cheer = 1.4; renderShop(had ? '' : `You bought ${k.name}. It works on every player you pick.`);
 };
 // The player code used to hand out every skin and star. Once per browser, take those free ones back; anything earned later stays.
 function takeBack() {
@@ -257,6 +260,7 @@ function takeBack() {
   if (unlocked > 1) return; readPurse(); if (purse.owned.length < 19 || purse.stars.length < 12) return; // how many there were when they were free
   purse.owned = ['classic']; purse.stars = []; purse.wear = {}; savePurse(); if (STARS.some((s) => s.id === opt.pick)) { opt.pick = ROSTER[0].id; save(); }
 }
+const got2 = () => unlocked > 1;
 async function unlock(code) {
   const got = Math.max(+cloud.who?.admin || 0, code ? await checkCode(code) : 0); if (!got) return false; if (got <= unlocked) return true;
   unlocked = got; checking = false; takeBack(); readPurse(); savePurse(); if (got > 1) $('snote').textContent = 'Your code unlocked everything.'; $('locktile')?.remove(); $('code').hidden = got > 1; portraits([ADMIN]); $('roster').classList.add('nine'); return true;
@@ -266,7 +270,7 @@ const openCode = () => { $('cbox').hidden = false; $('cmsg').textContent = ''; $
 $('code').onclick = openCode; $('cback').onclick = closeCode;
 if (!unlocked) { const b = document.createElement('button'), i = document.createElement('b'); b.id = 'locktile'; i.textContent = '?'; b.append(i, 'Code'); b.setAttribute('aria-label', 'Enter code'); b.onclick = openCode; $('roster').append(b); $('roster').classList.add('nine'); } else $('code').hidden = true;
 // Checking a saved code takes a moment, so it never holds up the page.
-if (stored() || cloud.who?.admin) { const first = opt.pick; $('code').hidden = checking = true; unlock(stored()).then((ok) => { checking = false; if (!ok) { $('code').hidden = false; takeBack(); readPurse(); showCoins(); return; } if (saved.pick === 'admin' && opt.pick === first && mode !== 'play') opt.pick = 'admin'; if (mode === 'select') renderCard(); }); } else takeBack();
+if (stored() || cloud.who?.admin) { const first = opt.pick; $('code').hidden = checking = true; unlock(stored()).then((ok) => { checking = false; if (!ok) { $('code').hidden = false; takeBack(); readPurse(); showCoins(); return; } if (saved.pick === 'admin' && opt.pick === first && mode !== 'play') opt.pick = 'admin'; if (got2() && VIPS.some((p) => p.id === saved.pick) && opt.pick === first && mode !== 'play') opt.pick = saved.pick; if (got2() && MAPS[saved.map]?.vip && opt.map === 'rooftop' && mode !== 'play') opt.map = saved.map; label(); if (mode === 'select') renderCard(); }); } else takeBack();
 $('cform').onsubmit = async (e) => {
   e.preventDefault(); $('cmsg').textContent = 'Checking.';
   if (await unlock($('cin').value)) { try { localStorage.setItem('rimlight-code', $('cin').value); } catch { /* storage blocked */ } $('cin').value = ''; opt.pick = 'admin'; save(); closeCode(); initAudio(); toSelect(); } else $('cmsg').textContent = 'That code is not right.';
@@ -274,7 +278,7 @@ $('cform').onsubmit = async (e) => {
 for (const x of TEAMS) { const b = document.createElement('button'); b.dataset.id = x.id; b.setAttribute('role', 'radio'); b.style.cssText = `background:${x.main};color:${x.text}`; b.textContent = x.short; b.setAttribute('aria-label', `${x.name}, ${perkOf(x)}`); b.title = x.name; b.onclick = () => { opt.team = x.id; sfx.ui(); save(); renderCard(); }; $('teams').append(b); }
 $('anyteam').onclick = () => { opt.team = shuffle(TEAMS.filter((x) => x.id !== opt.team))[0].id; sfx.ui(); save(); renderCard(); };
 for (const id of ['roster', 'teams', 'sgrid']) $(id).addEventListener('keydown', (e) => { const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!k) return; e.preventDefault(); const c = [...$(id).querySelectorAll('[data-id]')], b = c[(c.findIndex((x) => x.getAttribute('aria-checked') === 'true') + k + c.length) % c.length]; b.click(); b.focus(); });
-document.querySelectorAll('fieldset button').forEach((b) => (b.onclick = () => { const k = b.parentElement.dataset.k; opt[k] = k === 'quarter' ? +b.dataset.v : b.dataset.v; sfx.ui(); save(); renderCard(); }));
+document.querySelectorAll('fieldset button').forEach((b) => (b.onclick = () => { const k = b.parentElement.dataset.k; if (k === 'map' && MAPS[b.dataset.v].vip && !vip()) return openU(); opt[k] = k === 'quarter' ? +b.dataset.v : b.dataset.v; sfx.ui(); save(); renderCard(); }));
 if (myOwn) portraits([byId('me')], $('mine').querySelector('canvas'));
 const toSelect = () => { leave(); newSim(true); setMode('select'); renderCard(); };
 const toMenu = () => { sfx.ui(); leave(); if (ICE) { location.href = '/play/'; return; } newSim(true); setMode('title'); $('play').focus(); }; document.querySelectorAll('.menu').forEach((b) => (b.onclick = toMenu)); // back to the starting screen
@@ -284,13 +288,33 @@ let way = 'join'; const closeAcct = () => { if (!$('akeep').hidden) return locat
 const WAYS = { join: ['Sign up', 'I have an account'], in: ['Log in', 'Make an account'], forgot: ['Change password', 'Back to log in'] };
 function showAcct(to = 'join') { const u = cloud.who, on = u && !lapsed; way = to; $('abox').hidden = false; $('amsg').textContent = ''; $('apass').value = $('arec').value = ''; $('aform').hidden = !!on; $('ain').hidden = !on; $('akeep').hidden = true;
   $('ahead').textContent = on ? u.name : way === 'forgot' ? 'Forgot password' : WAYS[way][0]; $('ago').textContent = WAYS[way][0]; $('aflip').textContent = WAYS[way][1]; $('apass').autocomplete = way === 'in' ? 'current-password' : 'new-password'; $('apl').textContent = way === 'forgot' ? 'New password' : 'Password'; $('anote').hidden = way !== 'join'; $('afnote').hidden = $('arl').hidden = way !== 'forgot'; $('arec').required = way === 'forgot'; $('aforgot').hidden = way !== 'in'; $('agone').hidden = true; $('agpass').value = ''; if (!on) { if (u) $('aname').value = u.name; $(!$('aname').value ? 'aname' : way === 'forgot' ? 'arec' : 'apass').focus(); } }
-let lapsed = false; const label = () => { $('acct').textContent = cloud.who && !lapsed ? cloud.who.name : cloud.who ? 'Log in' : 'Sign up or log in'; };
+let lapsed = false; const label = () => { $('unl').textContent = vip() ? 'You have Unlimited' : 'Get Unlimited'; $('acct').textContent = cloud.who && !lapsed ? cloud.who.name : cloud.who ? 'Log in' : 'Sign up or log in'; };
 $('acct').onclick = () => { sfx.ui(); showAcct(cloud.who ? 'in' : 'join'); }; $('aflip').onclick = () => showAcct(way === 'in' ? 'join' : 'in'); $('aforgot').onclick = () => showAcct('forgot'); $('akept').onclick = () => location.reload(); $('aback').onclick = $('aclose').onclick = closeAcct;
 const working = async (msg, fn) => { const bs = $('abox').querySelectorAll('button'); bs.forEach((b) => (b.disabled = true)); $('amsg').textContent = msg; const r = await fn(); if (r.ok && !r.recovery) return location.reload(); bs.forEach((b) => (b.disabled = false)); if (r.ok) { $('aform').hidden = true; $('akeep').hidden = false; $('ahead').textContent = 'Write this down'; $('acode').textContent = r.recovery; $('amsg').textContent = ''; return $('akept').focus(); } $('amsg').textContent = r.msg || 'Something went wrong. Try again in a moment.'; };
 $('aform').onsubmit = (e) => { e.preventDefault(); const n = $('aname').value.trim(), p = $('apass').value; working({ join: 'Making your account.', in: 'Logging in.', forgot: 'Changing your password.' }[way], () => (way === 'join' ? cloud.signUp(n, p) : way === 'forgot' ? cloud.reset(n, $('arec').value, p) : cloud.logIn(n, p))); };
 $('aout').onclick = () => working('Saving, then logging out.', cloud.logOut); $('adel').onclick = () => { $('agone').hidden = false; $('agpass').focus(); }; $('agone').onsubmit = (e) => { e.preventDefault(); working('Deleting your account.', () => cloud.erase($('agpass').value)); };
-const between = () => (mode === 'title' || mode === 'select') && !net && $('abox').hidden && $('lobby').hidden && $('cbox').hidden, sync = async () => { if (cloud.who && !lapsed) { if (between() && cloud.settle()) return location.reload(); await cloud.push(); } };
-cloud.ready().then(async (ok) => { if (!ok) return; $('acct').hidden = false; label(); if (cloud.who) { lapsed = (await cloud.pull()) === 'out'; label(); sync(); } setInterval(sync, 5000); addEventListener('visibilitychange', () => { if (document.hidden && !lapsed) cloud.push(true); }); });
+const between = () => (mode === 'title' || mode === 'select') && !net && $('abox').hidden && $('ubox').hidden && $('lobby').hidden && $('cbox').hidden, sync = async () => { if (cloud.who && !lapsed) { if (between() && cloud.settle()) return location.reload(); await cloud.push(); } };
+// ---- Mega Sports Unlimited: sign in, pay on Commas, and come back to everything unlocked ----
+let online = false, watch$ = 0; const inBox = () => !$('ubox').hidden, sayU = (s) => { $('umsg').textContent = s; };
+function openU() { sfx.ui(); $('ubox').hidden = false; $('uform').hidden = true; sayU(''); drawU(); ($('ugo').hidden ? $('uback') : $('ugo')).focus(); }
+function drawU() {
+  const has = vip(), u = cloud.who && !lapsed ? cloud.who : null, open = online && cloud.pay, p = $('ustep'); $('ulead').textContent = has ? 'You have it. Everything here is unlocked:' : `${PRICE}, paid once. You get:`; $('ulist').hidden = false; p.replaceChildren(); $('upaid').hidden = has || !open || !u; $('ugo').hidden = !has && !open;
+  if (has) $('ugo').textContent = 'Pick a player'; else if (!open) p.textContent = 'Checkout is opening soon. Nothing can be bought yet.'; else if (!u) { p.textContent = 'First, make a free account or log in, so your purchase stays with you on every device.'; $('ugo').textContent = 'Sign up or log in'; }
+  else { const b = document.createElement('b'); b.textContent = u.name; p.append('When checkout asks for your Mega Sports username, type ', b, '.'); $('ugo').textContent = `Check out for ${PRICE}`; }
+  $('unote').textContent = has ? '' : 'You pay on Commas, a separate checkout page. This site never sees your card. The game stays free without Unlimited. Under 18? Ask a parent or guardian first.';
+}
+function closeU() { clearInterval(watch$); watch$ = 0; $('ubox').hidden = true; if (/unlimited=/.test(location.search)) history.replaceState(null, '', location.pathname); $(mode === 'shop' ? 'sbuy' : mode === 'select' ? 'start' : 'unl').focus(); }
+const showU = () => { cloud.settle(); location.replace(`${location.pathname}?unlimited=1`); };
+async function checkU() { if (!inBox() || !cloud.who || lapsed || vip()) return; await cloud.pull(); if (cloud.arrived()) showU(); }
+$('unl').onclick = () => openU(); $('uback').onclick = closeU; $('upaid').onclick = () => { $('uform').hidden = !$('uform').hidden; if (!$('uform').hidden) $('umail').focus(); };
+$('ugo').onclick = () => {
+  if (vip()) { closeU(); initAudio(); if (mode !== 'select') toSelect(); return openPlayers(); }
+  if (!cloud.who || lapsed) { history.replaceState(null, '', `${location.pathname}?unlimited=1`); $('ubox').hidden = true; return showAcct(cloud.who ? 'in' : 'join'); }
+  window.open(LINK, '_blank', 'noopener'); sayU('Finish in the other tab, then come back. This page unlocks by itself when the payment arrives.'); watch$ ||= setInterval(checkU, 6000);
+};
+$('uform').onsubmit = async (e) => { e.preventDefault(); sayU('Checking your order.'); await cloud.push(); const r = await cloud.claim($('umail').value, $('uord').value); if (r.ok) return showU(); sayU(r.msg || 'Something went wrong. Try again in a moment.'); };
+addEventListener('visibilitychange', () => { if (!document.hidden) checkU(); }); label(); if (new URLSearchParams(location.search).has('unlimited')) openU();
+cloud.ready().then(async (ok) => { online = ok; if (inBox()) drawU(); if (!ok) return; $('acct').hidden = false; label(); if (cloud.who) { lapsed = (await cloud.pull()) === 'out'; label(); if (inBox()) { if (cloud.arrived()) return showU(); drawU(); } sync(); } setInterval(sync, 5000); addEventListener('visibilitychange', () => { if (document.hidden && !lapsed) cloud.push(true); }); });
 if (!/firefox/i.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {}); // asks the browser not to clear saved progress
 $('play').onclick = () => { initAudio(); sfx.ui(); toSelect(); };
 $('start').onclick = () => { if (opt.foe === 'bot') startGame(); else if (opt.foe === 'threes') startShootout(); else if (opt.foe === 'watch') startGame(true); else if (opt.foe === 'season') openSeason(); else if (opt.foe === 'friend') openLobby(); else findPlayer(!opt.met); }; $('again').onclick = () => { if (sim.shootout) startShootout(); else if (seasonGame) openSeason(); else if (!net) startGame(watching); else if (net.role === 'host') hostStart(); else { net.send({ k: 'again' }); $('again').textContent = 'Asking for a rematch'; $('again').disabled = true; } }; $('change').onclick = $('quit').onclick = toSelect; $('resume').onclick = () => resume();
@@ -394,20 +418,20 @@ function toggleFull() { if (canFull) (document.fullscreenElement ? document.exit
 document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; fullBtns.forEach((b) => (b.textContent = on ? 'Exit full screen' : 'Full screen')); if (!on) pause(); }); // Esc leaves full screen, so pause too
 
 // ---------- input ----------
-const down = new Set(); let shootHeld = false; const edge = { shoot: false, pass: false, cross: false, swap: false };
+const down = new Set(); let shootHeld = false; const edge = { shoot: false, slap: false, pass: false, cross: false, swap: false };
 const stick = { x: 0, z: 0, run: false, id: null };
 function clearInput() { dropStick(); down.clear(); shootHeld = false; for (const k in edge) edge[k] = false; }
 addEventListener('keydown', (e) => {
   if (e.metaKey || (e.ctrlKey && (mode !== 'play' || e.code === 'KeyR'))) return;
   if (e.code === 'KeyM' && !e.repeat && e.target.tagName !== 'INPUT') mute(); if (e.target.tagName === 'INPUT' && e.code !== 'Escape') return;
   if (mode === 'replay') { const go = /^(Escape|Space|Enter|KeyP)$/.test(e.code); if (go || /^(Key[WASDER]|Arrow|Shift)/.test(e.code)) e.preventDefault(); if (e.repeat) return; if (go) /^(Escape|KeyP)$/.test(e.code) ? endReplay() : nextClip(); else if (e.code === 'KeyF' && !e.ctrlKey) toggleFull(); else down.add(e.code); return; }
-  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (mode === 'play') pause(); else if (mode === 'shop') leaveShop(); else if (mode === 'maker') leaveMaker(); else if (mode === 'season') toSelect(); else if (mode === 'pause') resume(); else if (!$('cbox').hidden) closeCode(); else if (!$('abox').hidden) closeAcct(); else if (!$('lobby').hidden) $('lback').click(); return; }
+  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (mode === 'play') pause(); else if (mode === 'shop') leaveShop(); else if (mode === 'maker') leaveMaker(); else if (mode === 'season') toSelect(); else if (mode === 'pause') resume(); else if (!$('cbox').hidden) closeCode(); else if (!$('abox').hidden) closeAcct(); else if (!$('ubox').hidden) closeU(); else if (!$('lobby').hidden) $('lback').click(); return; }
   if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey) toggleFull();
   if (mode !== 'play') return;
-  if (/^(Key[WASDERQ]|Space|Arrow|Shift)/.test(e.code)) e.preventDefault();
-  if (e.repeat) return; down.add(e.code); if (e.code === 'KeyQ') edge.cross = true; if (e.code === 'KeyE') { edge.shoot = true; shootHeld = true; } if (e.code === 'KeyR') edge.pass = true;
+  if (/^(Key[WASDERQ]|Digit1|Numpad1|Space|Arrow|Shift)/.test(e.code)) e.preventDefault();
+  if (e.repeat) return; down.add(e.code); if (e.code === 'KeyQ') edge.cross = true; if (e.code === 'KeyE') { edge.shoot = true; shootHeld = true; } if (e.code === 'KeyR') edge.pass = true; if (ICE && /^(Digit|Numpad)1$/.test(e.code)) { edge.slap = true; shootHeld = true; }
 });
-addEventListener('keyup', (e) => { down.delete(e.code); if (e.code === 'KeyE') shootHeld = false; });
+addEventListener('keyup', (e) => { down.delete(e.code); if (e.code === 'KeyE' || (ICE && /^(Digit|Numpad)1$/.test(e.code))) shootHeld = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
 let finger = false; addEventListener('pointerdown', (e) => { finger = e.pointerType === 'touch'; }, true);
 addEventListener('mousedown', (e) => { if (mode !== 'play' || finger || e.target.closest?.('#stick,#btns,#tpause')) return; e.preventDefault(); if (e.button === 2 || (e.button === 0 && e.ctrlKey)) { edge.shoot = true; shootHeld = true; } else if (e.button === 0) edge.pass = true; });
@@ -430,12 +454,12 @@ function dropStick() { stick.x = stick.z = 0; stick.run = false; stick.id = null
   s.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) at(e); });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) s.addEventListener(n, (e) => { if (e.pointerId === stick.id) dropStick(); });
   const press = (id, fn, up) => { const b = $(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (mode !== 'play') return; try { b.setPointerCapture(e.pointerId); } catch { /* already lifted */ } b.classList.add('on'); fn(); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, () => { b.classList.remove('on'); up?.(); }); };
-  press('tshoot', () => { edge.shoot = true; shootHeld = true; }, () => { shootHeld = false; }); press('tpass', () => { edge.pass = true; }); press('tcross', () => { edge.cross = true; }); $('tpause').onclick = () => pause();
+  press('tshoot', () => { edge.shoot = true; shootHeld = true; }, () => { shootHeld = false; }); press('tslap', () => { edge.slap = true; shootHeld = true; }, () => { shootHeld = false; }); press('tpass', () => { edge.pass = true; }); press('tcross', () => { edge.cross = true; }); $('tpause').onclick = () => pause();
 }
 function feed() {
   const i = sim.inputs[me], k = (...c) => c.some((x) => down.has(x)); i.mx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'); i.mz = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'); i.sprint = k('ShiftLeft', 'ShiftRight'); if (stick.x || stick.z) { i.mx = stick.x; i.mz = stick.z; i.sprint = stick.run; } i.shootHeld = shootHeld;
   if (me === 1) { // guest: send controls, with the shot timing seen on this screen
-    const u = sim.users[1], e = Object.keys(edge).filter((x) => edge[x]), key = [i.mx, i.mz, +i.sprint, +shootHeld].join(); if (e.includes('shoot')) shotDone = false;
+    const u = sim.users[1], e = Object.keys(edge).filter((x) => edge[x]), key = [i.mx, i.mz, +i.sprint, +shootHeld].join(); if (e.includes('shoot') || e.includes('slap')) shotDone = false;
     if (key !== lastInput || e.length) { const t = u.state === WIND && sim.ball.holder === u ? u.t : 0; if (!shootHeld && u.state === WIND) shotDone = true; net?.send({ k: 'in', i: [i.mx, i.mz, i.sprint, shootHeld], e, t }); lastInput = key; }
     for (const x in edge) edge[x] = false; return;
   }
@@ -474,7 +498,7 @@ function iceEvent(e, live) {
   if (e.type === 'hit') court.spray(e.on.x, e.on.z, e.on.vx, e.on.vz, 16); if (e.type === 'shot') court.spray(e.p.x, e.p.z, Math.sin(e.p.heading) * 4, Math.cos(e.p.heading) * 4, 8);
   if (!live) return; if (!sim.shootout) { if (e.type === 'goal') markPlay(e, 'goal'); if (e.type === 'save' && e.on) markPlay(e, 'save'); }
   switch (e.type) {
-    case 'shot': sfx.slap(); sfx.board(); if (e.user && ours && ICE_GR[e.grade]) { const [t, c] = ICE_GR[e.grade], g = $('grade'); g.textContent = t; g.style.color = c; gradeT = 1.1; gradePos.set(e.p.x, e.p.d.h + 0.3, e.p.z); if (e.grade === 'perfect') sfx.perfect(); } break;
+    case 'shot': sfx.slap(); sfx.board(); if (e.slap) { sfx.dunk(); shake = 0.14; if (ours) call('Slap shot!', '#f2b63c'); } if (e.user && ours && ICE_GR[e.grade]) { const [t, c] = ICE_GR[e.grade], g = $('grade'); g.textContent = t; g.style.color = c; gradeT = 1.1; gradePos.set(e.p.x, e.p.d.h + 0.3, e.p.z); if (e.grade === 'perfect') sfx.perfect(); } break;
     case 'goal': sfx.buzzer(); sfx.cheer(ours ? 1 : 0.25); if (ours && e.p.streak === 3) sfx.fire(); call(e.pts > 2 ? `Goal! +${e.pts}` : sim.shootout ? (e.p.streak >= 3 ? `${e.p.streak} in a row!` : `Goal! +${e.pts}`) : e.p.stats.g === 3 ? `Hat trick, ${first}!` : ours ? 'Goal!' : `${first} scores`, ours ? '#f2b63c' : '#fbf3df'); break;
     case 'save': sfx.board(); if (e.on) { sfx.cheer(ours ? 0.6 : 0.2); call('Save!', col); } break; case 'post': sfx.rim(1); call('Off the post!'); break;
     case 'hit': sfx.dunk(); shake = 0.2; if (ours || e.on.team === me) call(ours ? 'Big hit!' : 'Knocked down', col); break; case 'steal': sfx.slap(); call(ours ? 'Steal!' : 'Stolen', col); break; case 'block': sfx.slap(); call('Blocked!', col); break;
@@ -531,7 +555,7 @@ function place(el, x, y, z, ox = 0, oy = 0) { v3.set(x, y, z).project(cam); el.s
 const txt = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };
 let seen = null;
 function iceHint(u, b) {
-  const has = b.holder === u, ours = b.holder && b.holder.team === me, hold = touch ? 'Hold Shoot, let go in the green' : 'Hold E to shoot, release in the green'; if (touch) { txt('tshoot', has || sim.shootout ? 'Shoot' : 'Hit'); txt('tpass', has ? 'Pass' : 'Poke'); txt('tcross', has || sim.shootout ? 'Deke' : 'Switch'); }
+  const has = b.holder === u, ours = b.holder && b.holder.team === me, hold = touch ? 'Hold Shoot, let go in the green' : 'Hold E to shoot or 1 to slap it, release in the green'; if (touch) { txt('tshoot', has || sim.shootout ? 'Shoot' : 'Hit'); txt('tpass', has ? 'Pass' : 'Poke'); txt('tcross', has || sim.shootout ? 'Deke' : 'Switch'); }
   if (sim.shootout) txt('hint', sim.phase === 'face' ? `Starts in ${Math.max(1, Math.ceil(sim.phaseT))}. Gold pucks count double` : has ? (ballWorth(sim.n) > 1 ? 'Gold puck! Worth 2' : hold) : sim.left ? 'Next puck' : 'All done');
   else txt('hint', sim.phase === 'face' ? (touch ? 'Face-off. Tap Hit as the puck drops' : 'Face-off. Press E as the puck drops') : has ? `${hold}${touch ? '' : '. R passes'}` : ours ? 'Get open for a pass' : b.holder ? (touch ? 'Hit or Poke to win the puck' : 'E hits, R pokes, Q switches player') : 'Get the puck');
 }
@@ -542,7 +566,7 @@ function hud() {
   document.querySelector('.t0').classList.toggle('poss', sim.poss === 0); document.querySelector('.t1').classList.toggle('poss', sim.poss === 1);
   seen = u; const lit = u.streak >= 3; txt('mename', lit && viewW < 760 ? u.d.name.split(' ')[0] : u.d.name); $('lit').hidden = !lit; $('stam').style.transform = `scaleX(${u.stamina})`;
   $('hint').hidden = callT > 0;
-  $('boss').hidden = watching || unlocked < 2 || gradeT > 0; // the glowing sign over whoever the game's maker is playing
+  $('vipb').hidden = watching || lit || viewW < 900 || unlocked > 1 || !vip(); $('boss').hidden = watching || unlocked < 2 || gradeT > 0; // the glowing sign over whoever the game's maker is playing
   if (watching) { txt('hint', sim.phase === 'face' ? 'Face-off' : sim.phase === 'tip' ? `Tip-off in ${Math.max(1, Math.ceil(sim.phaseT))}` : touch ? 'You are watching' : 'You are watching. Esc pauses'); for (const id of ['tagme', 'meter', 'grade']) $(id).style.visibility = 'hidden'; return; }
   if (ICE) iceHint(u, b); else if (touch) { const o = sim.poss === me; txt('tshoot', o ? 'Shoot' : 'Block'); txt('tpass', o ? 'Pass' : 'Steal'); txt('tcross', o ? 'Crossover' : 'Switch'); }
   if (ICE) { /* said above */ } else if (sim.shootout) { const n = Math.max(1, Math.ceil(sim.phaseT)); txt('tshoot', 'Shoot'); txt('hint', sim.phase === 'tip' ? `Starts in ${n}. The gold ball counts double` : b.holder === u ? (ballWorth(sim.n) > 1 ? 'Gold ball! Worth 2' : touch ? 'Hold Shoot, let go in the green' : 'Hold E, let go in the green') : sim.left ? 'Next ball' : 'All done'); }

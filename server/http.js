@@ -1,9 +1,9 @@
 import { account } from './accounts.js';
 const COOKIE = 'rimlight_session', LIFE = 180 * 24 * 3600;
 const read = (req) => new Promise((ok, no) => { let s = ''; req.on('data', (c) => { s += c; if (s.length > 40000) { no(new Error('big')); req.destroy(); } }); req.on('end', () => ok(s)); req.on('error', no); });
-export async function handle(req, res, store) {
+export async function handle(req, res, store, pay = false) {
   const send = (status, body) => { res.statusCode = status; res.setHeader('content-type', 'application/json'); res.setHeader('cache-control', 'no-store'); res.end(JSON.stringify(body)); };
-  if (req.method === 'GET') return send(200, { ready: !!store });
+  if (req.method === 'GET') return send(200, { ready: !!store, pay: !!store && !!pay });
   if (req.method !== 'POST') return send(405, { ok: false });
   if (!store) return send(503, { ok: false, msg: 'Accounts are not switched on yet.' });
   try {

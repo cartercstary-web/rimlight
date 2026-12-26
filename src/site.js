@@ -1,6 +1,6 @@
 // The website: a live game at the top, plus the real players and teams from the game's own data.
 import * as THREE from 'three';
-import { ROSTER, TEAMS, rivals, teamById } from './roster.js';
+import { ROSTER, VIPS, TEAMS, rivals, teamById } from './roster.js';
 import { Sim } from './sim.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildCourt, MAPS } from './court.js';
@@ -14,17 +14,20 @@ const cards = ROSTER.map((d) => {
   const top = Object.entries(d.r).sort((a, b) => b[1] - a[1])[0], c = document.createElement('article'), cv = document.createElement('canvas'), h = document.createElement('h3'), a = document.createElement('p'), p = document.createElement('p');
   cv.width = 480; cv.height = 504; cv.setAttribute('aria-hidden', 'true'); h.textContent = d.name; a.className = 'best'; a.textContent = `${d.role}, ${LABEL[top[0]]} ${top[1]}`; p.textContent = d.blurb; c.append(cv, h, a, p); $('squad').append(c); return cv;
 });
+const vipCards = VIPS.map((d) => { const f = document.createElement('figure'), cv = document.createElement('canvas'), n = document.createElement('b'), s = document.createElement('span'); cv.width = 480; cv.height = 504; cv.setAttribute('aria-hidden', 'true'); n.textContent = d.name; s.textContent = d.role; f.append(cv, n, s); $('vips').append(f); return cv; });
+// Nobody is sent to checkout until payments can reach accounts.
+fetch('/api/account').then((r) => r.json()).catch(() => ({})).then((r) => { if (r.pay) return; const b = $('getu'); b.removeAttribute('href'); b.setAttribute('aria-disabled', 'true'); b.textContent = 'Opening soon'; });
 await Promise.all(['800', '900'].map((w) => document.fonts.load(`${w} 40px "Big Shoulders Display"`))).catch(() => {});
 const idle = { x: 0, y: 0, z: 0, vx: 0, vz: 0, state: 'move', t: 0, side: -1, sideV: -1, phase: 0, passT: 0 };
 
 function portraits() {
   const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(480, 504); r.toneMapping = THREE.ACESFilmicToneMapping;
   const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(24, 480 / 504, 0.1, 20), l = new THREE.DirectionalLight('#fff', 2.8); s.add(new THREE.HemisphereLight('#ffe8d2', '#6a7290', 2.3), l); l.position.set(2, 3, 4);
-  ROSTER.forEach((d, i) => {
-    const t = teamById(KIT[i]), f = new Figure(d, t), b = makeBall(); s.background = new THREE.Color(['#f2b63c', '#0f6f73', '#c4583f', '#2b3350'][(i + (i > 3 ? 2 : 0)) % 4]); s.add(f.root, b);
+  [...ROSTER, ...VIPS].forEach((d, i) => {
+    const t = teamById(KIT[i % 8]), f = new Figure(d, t), b = makeBall(); s.background = new THREE.Color(['#f2b63c', '#0f6f73', '#c4583f', '#2b3350'][i > 7 ? 1 + (i % 3) : (i + (i > 3 ? 2 : 0)) % 4]); s.add(f.root, b);
     const at = { x: -0.1, y: 1.12 * f.s, z: 0.42 }; for (let k = 0; k < 30; k++) f.update({ ...idle, heading: i % 2 ? -0.35 : 0.35, state: 'jump', y: 0 }, { ball: at, hasBall: true }, 0.05, 0);
     b.position.set(at.x * Math.cos(0.35) + (i % 2 ? -1 : 1) * at.z * Math.sin(0.35), at.y, at.z * Math.cos(0.35)); f.update({ ...idle, heading: i % 2 ? -0.35 : 0.35, state: 'jump', y: 0 }, { ball: b.position, hasBall: true }, 1, 0); f.head.rotation.x = 0;
-    c.position.set(0, 1.5 * f.s, 3.5); c.lookAt(0, 1.4 * f.s, 0); r.render(s, c); cards[i].getContext('2d').drawImage(r.domElement, 0, 0); f.dispose(); s.remove(b);
+    c.position.set(0, 1.5 * f.s, 3.5); c.lookAt(0, 1.4 * f.s, 0); r.render(s, c); [...cards, ...vipCards][i].getContext('2d').drawImage(r.domElement, 0, 0); f.dispose(); s.remove(b);
   });
   r.dispose(); r.forceContextLoss();
 }

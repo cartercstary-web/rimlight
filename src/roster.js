@@ -110,7 +110,22 @@ export const STARS = [
   { id: 'zenith', name: 'Zenith Arlow', tag: 'Last Word', role: 'Legend', num: 97, h: 2.04, build: 1.05, skin: '#a06a45', hair: 'spikes', hairColor: '#ffffff', shoe: '#ffffff', extra: 'sleeve',
     r: { three: 99, mid: 99, fin: 98, spd: 98, hnd: 98, def: 97, reb: 92 }, price: 6000, blurb: 'There is nobody left to unlock after this.' },
 ].sort((a, b) => a.price - b.price);
+// Players that come with Mega Sports Unlimited. As good as the best stars, never better, so online games stay fair.
+export const VIPS = [
+  { id: 'orion', name: 'Orion Vantage', tag: 'Night Sky', role: 'All-court star', num: 12, h: 2.02, build: 1.04, skin: '#4a2d1f', hair: 'mohawk', hairColor: '#8fd8ff', shoe: '#5a7dff', extra: 'sleeve',
+    r: { three: 95, mid: 95, fin: 95, spd: 95, hnd: 94, def: 93, reb: 84 }, blurb: 'Lines up every shot like a constellation.' },
+  { id: 'saffron', name: 'Saffron Bellamy', tag: 'Wildfire', role: 'Fearless scorer', num: 27, h: 1.88, build: 0.95, skin: '#b97a52', hair: 'curls', hairColor: '#ff7a1a', shoe: '#ffb02e', extra: 'headband',
+    r: { three: 97, mid: 94, fin: 90, spd: 96, hnd: 96, def: 78, reb: 52 }, blurb: 'Starts hot and gets hotter.' },
+  { id: 'magnus', name: 'Magnus Thorne', tag: 'Iron Gate', role: 'Shot blocker', num: 66, h: 2.21, build: 1.22, skin: '#f0c9aa', hair: 'long', hairColor: '#c9ccd4', shoe: '#8a93a6', extra: 'beard',
+    r: { three: 72, mid: 84, fin: 97, spd: 78, hnd: 72, def: 99, reb: 99 }, blurb: 'Nothing gets past him, and nobody goes through him.' },
+  { id: 'lyra', name: 'Lyra Songbird', tag: 'High Note', role: 'Passing wizard', num: 14, h: 1.82, build: 0.92, skin: '#ecc6a4', hair: 'buns', hairColor: '#ff6fc4', shoe: '#c9ff5a', extra: 'goggles',
+    r: { three: 92, mid: 93, fin: 84, spd: 97, hnd: 99, def: 84, reb: 48 }, blurb: 'Finds teammates who did not know they were open.' },
+  { id: 'cassius', name: 'Cassius Rune', tag: 'Vault', role: 'Two-way wing', num: 35, h: 2.05, build: 1.08, skin: '#6b4029', hair: 'flattop', hairColor: '#f2b63c', shoe: '#f2b63c', extra: 'knee',
+    r: { three: 90, mid: 92, fin: 97, spd: 93, hnd: 88, def: 97, reb: 90 }, blurb: 'Locks the door, then takes the ball the other way.' },
+  { id: 'echo', name: 'Echo Fairweather', tag: 'Encore', role: 'Comeback artist', num: 88, h: 1.95, build: 1.0, skin: '#8d5a3b', hair: 'pony', hairColor: '#35e6ff', shoe: '#ff5fd2', extra: 'sleeve',
+    r: { three: 98, mid: 97, fin: 91, spd: 94, hnd: 94, def: 90, reb: 74 }, blurb: 'Saves her best shot for the last minute.' },
+];
 // Homemade players: yours is 'me'. In online games the host's is 'c0' and the guest's is 'c1'.
 const custom = new Map();
 export const setCustom = (id, d) => { d ? custom.set(id, d) : custom.delete(id); };
-export const byId = (id) => (id === 'admin' ? ADMIN : custom.get(id) || ROSTER.find((p) => p.id === id) || STARS.find((p) => p.id === id));
+export const byId = (id) => (id === 'admin' ? ADMIN : custom.get(id) || ROSTER.find((p) => p.id === id) || STARS.find((p) => p.id === id) || VIPS.find((p) => p.id === id));

@@ -35,5 +35,6 @@ npm run dev
 - `src/roster.js`: players and teams
 - `src/replay.js`: records plays for replays and highlights
 - `src/skins.js`: skins, coins and prices (coins are only earned by playing)
+- `server/orders.js` and `api/commas.js`: Mega Sports Unlimited, a paid extra (6 players, 4 maps, 4 skins, everything else unlocked). Commas sends a signed message for each payment to `/api/commas`, which credits the account named at checkout. Needs `COMMAS_WEBHOOK_SECRET` and the account storage settings; the buy button stays off without them
 - `index.html`, `src/site.js`, `src/site.css`: the website at `/`
 - `play/index.html`, `src/main.js`: the game at `/play/`, with menus, input, camera and HUD

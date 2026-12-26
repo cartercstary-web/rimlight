@@ -1,4 +1,4 @@
-// Skins and the pretend money that buys them. Coins only come from playing; nothing here uses real money.
+// Skins and the pretend money that buys them. Coins only come from playing and are never sold. `vip` skins come with Mega Sports Unlimited.
 // `body` recolours the player, `pattern` is drawn on the jersey in team colours, so teams always stay easy to tell apart.
 export const SKINS = [
   { id: 'classic', name: 'Classic', price: 0, blurb: 'The original look.' },
@@ -31,16 +31,20 @@ export const SKINS = [
   { id: 'astro', name: 'Astronaut', price: 1100, blurb: 'Zero gravity. Zero misses, on a good day.', body: '#eef2f7', bodyMat: { roughness: 0.4 }, shoe: '#ff8a3c', extra: 'helmet', pattern: 'panels' },
   { id: 'dragon', name: 'Dragon', price: 1500, blurb: 'Horns, scales and a short temper.', body: '#2f9a63', bodyMat: { roughness: 0.3, metalness: 0.2 }, hair: '#12402a', shoe: '#ffb02e', shoeGlow: '#ff6a00', eyes: '#ffd23a', extra: 'horns', pattern: 'scales' },
   { id: 'phoenix', name: 'Phoenix', price: 1800, blurb: 'Burns bright, comes back, and has wings.', body: '#ff9a4a', bodyMat: { roughness: 0.4, emissive: '#ff3a00', emissiveIntensity: 0.3 }, hair: '#ffe27a', hairGlow: '#ff8a00', shoe: '#ffd23a', shoeGlow: '#ff5a00', eyes: '#fff3b0', extra: 'wings', pattern: 'flame' },
-].sort((a, b) => !!a.prize - !!b.prize || a.price - b.price);
+  { id: 'holo', name: 'Hologram', price: 0, vip: true, blurb: 'Half here, half light.', body: '#8ff7ff', bodyMat: { roughness: 0.1, metalness: 0.4, emissive: '#1ec8ff', emissiveIntensity: 0.6 }, hair: '#ff8ff0', hairGlow: '#ff3df0', shoe: '#b7fff6', shoeGlow: '#1effe0', eyes: '#ff4fd8', pattern: 'zigzag' },
+  { id: 'royal', name: 'Royal', price: 0, vip: true, blurb: 'A cape, a glow and a lot of confidence.', hair: '#ffd75e', hairGlow: '#a86a00', shoe: '#ffd75e', shoeGlow: '#c98500', extra: 'cape', pattern: 'champ' },
+  { id: 'storm', name: 'Storm', price: 0, vip: true, blurb: 'Lightning that never leaves.', body: '#3b4a7a', bodyMat: { roughness: 0.35, emissive: '#2a4cff', emissiveIntensity: 0.4 }, hair: '#f4f7ff', hairGlow: '#7fa8ff', shoe: '#ffe94a', shoeGlow: '#ffd000', eyes: '#ffe94a', pattern: 'bolt' },
+  { id: 'nebula', name: 'Nebula', price: 0, vip: true, blurb: 'Wings made of stardust.', body: '#ffffff', bodyTex: 'stars', hair: '#ff7ae0', hairGlow: '#d030ff', shoe: '#ff9af0', shoeGlow: '#c030ff', eyes: '#8ff7ff', extra: 'wings', pattern: 'moons' },
+].sort((a, b) => !!a.vip - !!b.vip || !!a.prize - !!b.prize || a.price - b.price);
 import { STARS } from './roster.js';
 import { activeGoals, ICE_GOALS } from './goals.js';
 export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 export const START = 100;
 
 /** Makes a safe wallet out of whatever was saved. */
-export function wallet(raw) {
-  const w = raw && typeof raw === 'object' ? raw : {}, owned = new Set(['classic', ...(Array.isArray(w.owned) ? w.owned : [])].filter((id) => SKINS.some((s) => s.id === id))), wear = {};
-  for (const [p, id] of Object.entries(w.wear && typeof w.wear === 'object' ? w.wear : {})) if (owned.has(id)) wear[p] = id;
+export function wallet(raw, all = false) { // all: the player has Unlimited, so they may be wearing things they never bought
+  const w = raw && typeof raw === 'object' ? raw : {}, owned = new Set(['classic', ...(Array.isArray(w.owned) ? w.owned : [])].filter((id) => SKINS.some((s) => s.id === id && (all || !s.vip)))), wear = {};
+  for (const [p, id] of Object.entries(w.wear && typeof w.wear === 'object' ? w.wear : {})) if (owned.has(id) || (all && SKINS.some((s) => s.id === id && !s.prize))) wear[p] = id;
   return { coins: Number.isFinite(w.coins) ? Math.max(0, Math.min(9999999999, Math.floor(w.coins))) : START, owned: [...owned], wear, stars: STARS.map((s) => s.id).filter((id) => Array.isArray(w.stars) && w.stars.includes(id)), goals: activeGoals(w.goals), iceGoals: activeGoals(w.iceGoals, ICE_GOALS) };
 }
 /** Coins for a finished game. */
@@ -49,7 +53,7 @@ export function reward({ points, won, difficulty, online }) {
   return { finish: 25, points: points * 2, win, total: 25 + points * 2 + win };
 }
 export function buy(w, id) {
-  const s = SKINS.find((x) => x.id === id); if (!s || s.prize || w.owned.includes(id) || w.coins < s.price) return false;
+  const s = SKINS.find((x) => x.id === id); if (!s || s.prize || s.vip || w.owned.includes(id) || w.coins < s.price) return false;
   w.coins -= s.price; w.owned.push(id); return true;
 }
 /** Unlock a star player. */
@@ -57,4 +61,4 @@ export function sign(w, id) {
   const s = STARS.find((x) => x.id === id); if (!s || w.stars.includes(id) || w.coins < s.price) return false;
   w.coins -= s.price; w.stars.push(id); return true;
 }
-export function wear(w, player, id) { if (!w.owned.includes(id)) return false; w.wear[player] = id; return true; }
+export function wear(w, player, id, all = false) { if (!w.owned.includes(id) && !(all && SKINS.some((s) => s.id === id && !s.prize))) return false; w.wear[player] = id; return true; }

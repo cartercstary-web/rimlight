@@ -4,23 +4,28 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <script>/* invite links sent before the website existed */ if (new URLSearchParams(location.search).get('join')) location.replace('/play/' + location.search);</script>
 <title>Mega Sports: free basketball and hockey in your browser</title>
-<meta name="description" content="Play three-on-three basketball and hockey free in your browser. 32 players, 30 teams, eight maps, solo, against random players or with a friend. No download, no account.">
-<meta property="og:title" content="Mega Sports: free basketball and hockey in your browser"><meta property="og:description" content="32 players, 30 teams, eight maps, solo, against random players or with a friend. No download, no account.">
+<meta name="description" content="Play three-on-three basketball and hockey free in your browser. 38 players, 30 teams, 12 maps, solo, against random players or with a friend. No download, and no account needed to play.">
+<meta property="og:title" content="Mega Sports: free basketball and hockey in your browser"><meta property="og:description" content="38 players, 30 teams, 12 maps, solo, against random players or with a friend. No download, and no account needed to play.">
 <meta property="og:type" content="website"><meta property="og:url" content="https://rimlight-smoky.vercel.app/"><meta property="og:image" content="https://rimlight-smoky.vercel.app/share.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/src/site.css">
 </head>
 <body>
-<header><a class="logo" href="/">Mega Sports</a><nav><a href="#players">Players</a><a href="#teams">Teams</a><a href="#controls">Controls</a><a href="#friend">Play a friend</a></nav><a class="btn small" href="/play/">Play</a></header>
+<header><a class="logo" href="/">Mega Sports</a><nav><a href="#players">Players</a><a href="#teams">Teams</a><a href="#unlimited">Unlimited</a><a href="#controls">Controls</a><a href="#friend">Play a friend</a></nav><a class="btn small" href="/play/">Play</a></header>
 <main>
   <section class="hero">
     <h1>Basketball and hockey, right in your browser</h1>
-    <div class="pitch"><p>Pick a player, a team and a map, then run a full game of three-on-three. It's free, with nothing to download and no account to make.</p>
+    <div class="pitch"><p>Pick a player, a team and a map, then run a full game of three-on-three. It's free, with nothing to download and no account needed.</p>
       <div class="acts"><a class="btn" href="/play/">Play now</a><button class="btn line" id="share">Copy link to share</button></div>
       <p class="touch">Works on your phone too. Turn it sideways for a wider view.</p></div>
   </section>
-  <figure class="court"><canvas id="live" role="img" aria-label="A live game of Mega Sports, played by the computer"></canvas><figcaption><b id="lscore"></b><span>The computer is playing both sides on one of eight maps, from a city rooftop to outer space.</span></figcaption></figure>
-  <section id="players"><h2>Make your own player, or pick one of ours</h2><div class="squad" id="squad"></div><p class="coins">Everyone can make a player: pick the name, look, number and skills. Eight more are ready to play and twelve can be unlocked. Earn coins every game and spend them on star players and skins, from Camo to Diamond. Coins only come from playing. There is nothing to buy with real money.</p></section>
+  <figure class="court"><canvas id="live" role="img" aria-label="A live game of Mega Sports, played by the computer"></canvas><figcaption><b id="lscore"></b><span>The computer is playing both sides on one of twelve maps, from a city rooftop to outer space.</span></figcaption></figure>
+  <section id="players"><h2>Make your own player, or pick one of ours</h2><div class="squad" id="squad"></div><p class="coins">Everyone can make a player: pick the name, look, number and skills. Eight more are ready to play and 24 can be unlocked. Earn coins every game and spend them on star players and skins, from Camo to Diamond. Coins only come from playing. They are never sold for real money.</p></section>
   <section id="teams"><div class="wrap"><h2>Thirty teams to play for</h2><p>Each one has its own jersey and lifts one skill for your whole squad.</p></div><div class="wall" id="wall"></div></section>
+  <section id="unlimited"><div class="uhead"><h2>Mega Sports Unlimited</h2><p>The full game is free. Unlimited adds players, maps and skins you can't get any other way, and opens everything else right now.</p></div>
+    <div class="vips" id="vips"></div>
+    <div class="plans"><div class="plan"><h3>Free</h3><p class="price">$0</p><ul><li>Basketball and hockey</li><li>8 players, plus your own</li><li>30 teams and 8 maps</li><li>Stars and skins to unlock with coins</li><li>Online games, seasons and contests</li></ul><a class="btn line" href="/play/">Play free</a></div>
+      <div class="plan gold"><h3>Unlimited</h3><p class="price">$33 <small>one payment</small></p><ul><li>Everything in Free</li><li>6 exclusive players: Orion, Saffron, Magnus, Lyra, Cassius and Echo</li><li>4 exclusive maps: Reef, Castle, Candy and Clouds</li><li>4 exclusive skins: Hologram, Royal, Storm and Nebula</li><li>All 24 star players and every coin skin, unlocked right away</li></ul><a class="btn" id="getu" href="/play/?unlimited=1">Get Unlimited</a></div></div>
+    <p class="fine">Make a free account, pay on Commas, and it unlocks on that account in both sports. This site never sees your card. Under 18? Ask a parent or guardian first.</p></section>
   <section id="controls"><h2>Learn it in a minute</h2>
     <dl class="keys">
       <div class="big"><dt><kbd>E</kbd></dt><dd><b>Shoot</b>Hold it, then let go in the green. Close to the rim, you lay it up or dunk. On defense, it blocks.</dd></div>

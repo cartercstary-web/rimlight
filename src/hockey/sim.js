@@ -4,6 +4,7 @@ export const HL = 17, HW = 8.5, CR = 4, GX = 13.8, GW = 0.95, GH = 1.25, GD = 0.
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, hyp = Math.hypot, G = 9.8;
 export const DIFF = { rookie: { speed: 0.86, think: 0.34, steal: 0.35, aim: 0.6, save: 0.8 }, pro: { speed: 0.95, think: 0.22, steal: 0.7, aim: 0.85, save: 1 }, legend: { speed: 1.02, think: 0.13, steal: 1.1, aim: 1.1, save: 1.12 } };
 const ELITE = { speed: 1.12, think: 0.07, steal: 1.6, aim: 1.4, save: 1.2 };
+export const SLAP = 1.55; // how much faster a slap shot flies
 export const TEAM_STAT = { three: 'shot', mid: 'shot', spd: 'spd', hnd: 'hnd', def: 'def', fin: 'str', reb: 'str' };
 export const LABEL = { spd: 'Speed', shot: 'Shooting', hnd: 'Puck skills', def: 'Defense', str: 'Strength' };
 /** The same characters as basketball, with their ratings turned into hockey ones. */
@@ -22,7 +23,7 @@ export class Hockey {
     this.skaters = this.players.slice(0, 6); this.goalies = this.players.slice(6);
     this.periodLen = period; this.clock = period; this.q = 1; this.score = [0, 0]; this.goals = [0, 0]; this.shots = [0, 0]; this.events = []; this.time = 0; this.poss = 0;
     this.puck = { x: 0, y: 0.03, z: 0, vx: 0, vy: 0, vz: 0, holder: null, pass: null, shot: null, last: null, prev: null, free: 0 };
-    this.users = [demo ? null : this.players[0], online ? this.players[3] : null]; this.inputs = [0, 1].map(() => ({ mx: 0, mz: 0, sprint: false, shootHeld: false, shoot: false, pass: false, cross: false, relT: 0 })); this.faceT = [-9, -9]; this.faceoff(3);
+    this.users = [demo ? null : this.players[0], online ? this.players[3] : null]; this.inputs = [0, 1].map(() => ({ mx: 0, mz: 0, sprint: false, shootHeld: false, shoot: false, slap: false, pass: false, cross: false, relT: 0, big: false })); this.faceT = [-9, -9]; this.faceoff(3);
   }
   body(d, h, team, idx) { return { d, h, team, idx, x: 0, z: 0, y: 0, vx: 0, vz: 0, heading: 0, state: 'skate', t: 0, stamina: 1, side: 1, cool: 0, hitCool: 0, grab: 0, deke: 0, passT: 0, released: false, streak: 0, ai: { t: 0, tx: 0, tz: 0, lane: 0, laneT: 0, wind: 0 }, stats: { g: 0, a: 0, sog: 0, hit: 0, stl: 0, sv: 0 } }; }
   get user() { return this.users[0]; } get input() { return this.inputs[0]; } get ball() { return this.puck; }
@@ -49,7 +50,7 @@ export class Hockey {
     const b = this.puck, turned = p.team !== this.poss; if (b.holder === p) return;
     if (b.last && b.last !== p) b.prev = b.last.team === p.team ? b.last : null; b.last = p; b.gotT = this.time; b.holder = p; b.pass = b.shot = null; b.vx = b.vz = b.vy = 0; b.y = 0.03; this.poss = p.team; p.ai.t = 0.12; p.ai.laneT = 0; p.held = 0;
     if (!p.goalie) { this.setUser(p); const o = 1 - p.team; if (turned && this.users[o] && !(this.star && !o)) this.users[o] = this.near(o); }
-    if (how === 'pass') this.emit('catch', { p }); if (this.isUser(p) && this.inputs[p.team].shootHeld) this.windup(p);
+    if (how === 'pass') this.emit('catch', { p }); if (this.isUser(p) && this.inputs[p.team].shootHeld) this.windup(p, this.inputs[p.team].big);
   }
   near(team) { const b = this.puck; return this.skaters.filter((q) => q.team === team && q.state !== 'down').sort((a, c) => hyp(a.x - b.x, a.z - b.z) - hyp(c.x - b.x, c.z - b.z))[0] || this.players[team * 3]; }
   lose(p, vx, vz) { const b = this.puck; if (b.holder !== p) return; b.holder = null; b.vx = vx; b.vz = vz; b.vy = 0; b.free = 0.12; p.grab = 0.5; p.state === 'wind' && (p.state = 'skate'); }
@@ -59,14 +60,14 @@ export class Hockey {
     const b = this.puck; if (b.holder !== p || !to || p.state === 'down') return; const d = hyp(to.x - b.x, to.z - b.z), v = 13 + d * 0.35, T = d / v, tx = clamp(to.x + to.vx * T * 0.85, -HL + 1, HL - 1), tz = clamp(to.z + to.vz * T * 0.85, -HW + 1, HW - 1), l = hyp(tx - b.x, tz - b.z) || 1;
     b.holder = null; b.vx = (tx - b.x) / l * v; b.vz = (tz - b.z) / l * v; b.pass = { from: p, to, t: 0, T: l / v, tx, tz, tried: new Set() }; b.free = 0; p.grab = 0.45; p.passT = 0.3; p.state = p.state === 'wind' ? 'skate' : p.state; this.emit('pass', { p, to }); this.setUser(to);
   }
-  windup(p) { if (this.puck.holder !== p || p.state !== 'skate' || this.phase !== 'live') return; p.state = 'wind'; p.t = 0; p.released = false; }
+  windup(p, slap = false) { if (this.puck.holder !== p || p.state !== 'skate' || this.phase !== 'live') return; p.slap = slap; p.state = 'wind'; p.t = 0; p.released = false; }
   release(p, at = p.t) {
     const b = this.puck, D = this.dir(p.team), off = Math.abs(at - IDEAL), w = this.window(p), g = this.goalies[1 - p.team], d = Math.max(0.8, hyp(D * GX - b.x, b.z)); if (b.holder !== p) return;
     const grade = off <= w ? 'perfect' : at < 0.2 ? 'quick' : off <= w * 2.4 ? 'good' : at < IDEAL ? 'early' : 'late', crowd = this.foes(p).some((o) => o.state !== 'down' && hyp(o.x - p.x, o.z - p.z) < 1.3) ? 1.35 : 1;
-    const mz = this.isUser(p) ? this.inputs[p.team].mz : 0, sideZ = Math.abs(mz) > 0.3 ? Math.sign(mz) : -Math.sign(g.z - b.z * 0.1 + (this.rng() - 0.5) * 0.3) || 1, spread = p.d.neverMiss ? 0 : lerp(0.62, 0.2, p.h.shot / 99) * crowd * { perfect: 0.4, good: 0.8, quick: 0.95, early: 1.3, late: 1.5 }[grade] * (0.45 + d / 13);
-    const n = (this.rng() + this.rng() + this.rng() - 1.5) * 1.3, tz = sideZ * 0.68 + n * spread, ty = clamp(0.2 + this.rng() * 0.85 + (this.rng() - 0.5) * spread, 0.05, p.d.neverMiss ? 1 : 1.7), v = (15 + p.h.shot * 0.07 + (p.h.str * 0.03)) * { perfect: 1.2, good: 1.08, quick: 0.86, early: 0.92, late: 1 }[grade], T = d / v;
-    p.state = 'follow'; p.t = 0; p.released = true; p.grab = 0.5; b.holder = null; b.pass = null; b.vx = (D * GX - b.x) / T; b.vz = (tz - b.z) / T; b.vy = (ty - b.y + 0.5 * G * T * T) / T; b.shot = { p, grade, v, tried: new Set(), age: 0, saw: false }; b.free = 0; this.shotBy = p; p.heading = Math.atan2(b.vx, b.vz);
-    this.emit('shot', { p, grade, v, user: this.isUser(p) });
+    const mz = this.isUser(p) ? this.inputs[p.team].mz : 0, sideZ = Math.abs(mz) > 0.3 ? Math.sign(mz) : -Math.sign(g.z - b.z * 0.1 + (this.rng() - 0.5) * 0.3) || 1, spread = p.d.neverMiss ? 0 : lerp(0.62, 0.2, p.h.shot / 99) * crowd * { perfect: 0.4, good: 0.8, quick: 0.95, early: 1.3, late: 1.5 }[grade] * (0.45 + d / 13) * (p.slap ? 1.2 : 1);
+    const n = (this.rng() + this.rng() + this.rng() - 1.5) * 1.3, tz = sideZ * 0.68 + n * spread, ty = clamp(0.2 + this.rng() * 0.85 + (this.rng() - 0.5) * spread, 0.05, p.d.neverMiss ? 1 : 1.7), v = (15 + p.h.shot * 0.07 + (p.h.str * 0.03)) * { perfect: 1.2, good: 1.08, quick: 0.86, early: 0.92, late: 1 }[grade] * (p.slap && grade !== 'quick' ? SLAP : 1), T = d / v;
+    p.state = 'follow'; p.t = 0; p.released = true; p.grab = 0.5; b.holder = null; b.pass = null; b.vx = (D * GX - b.x) / T; b.vz = (tz - b.z) / T; b.vy = (ty - b.y + 0.5 * G * T * T) / T; b.shot = { p, grade, v, slap: p.slap && grade !== 'quick', tried: new Set(), age: 0, saw: false }; b.free = 0; this.shotBy = p; p.heading = Math.atan2(b.vx, b.vz);
+    this.emit('shot', { p, grade, v, slap: b.shot.slap, user: this.isUser(p) });
   }
   goal(team) {
     const b = this.puck, s = b.shot?.p?.team === team ? b.shot.p : b.last?.team === team ? b.last : this.shotBy?.team === team ? this.shotBy : this.players[team * 3], S = team ? -1 : 1, pts = s.d.worth || 1, a = b.prev && b.prev !== s && b.prev.team === team && !b.prev.goalie ? b.prev : null;
@@ -92,7 +93,7 @@ export class Hockey {
   skate(p, mx, mz, sprint, dt, scale = 1) {
     const l = hyp(mx, mz); if (l > 1) { mx /= l; mz /= l; } if (p.d.endless || (this.elite && !p.team && p !== this.user)) p.stamina = 1;
     const run = sprint && p.stamina > 0.03 && l > 0.1; p.stamina = clamp(p.stamina + dt * (run ? -0.15 : l > 0.1 ? 0.1 : 0.2));
-    const top = (4.9 + 0.027 * p.h.spd) * (run ? 1.3 : 1) * scale * (this.puck.holder === p ? 0.94 : 1) * (p.state === 'wind' ? 0.7 : p.state === 'poke' ? 0.8 : 1), wx = mx * top, wz = mz * top, k = 1 - Math.exp(-dt * (l > 0.1 ? 3.6 + p.h.hnd * 0.008 : 1.1)); // blades glide, so stopping takes a moment
+    const top = (4.9 + 0.027 * p.h.spd) * (run ? 1.3 : 1) * scale * (this.puck.holder === p ? 0.94 : 1) * (p.state === 'wind' ? (p.slap ? 0.5 : 0.7) : p.state === 'poke' ? 0.8 : 1), wx = mx * top, wz = mz * top, k = 1 - Math.exp(-dt * (l > 0.1 ? 3.6 + p.h.hnd * 0.008 : 1.1)); // blades glide, so stopping takes a moment
     p.vx += (wx - p.vx) * k; p.vz += (wz - p.vz) * k; const b = this.puck, D = this.dir(p.team), aim = p.state === 'wind' ? Math.atan2(D * GX - p.x, -p.z) : l > 0.1 ? Math.atan2(mx, mz) : b.holder === p ? p.heading : Math.atan2(b.x - p.x, b.z - p.z); let a = aim - p.heading; a = Math.atan2(Math.sin(a), Math.cos(a)); p.heading += a * Math.min(1, dt * (p.state === 'wind' ? 9 : 7.5));
   }
   go(p, x, z, sprint, dt, scale = 1) { const dx = x - p.x - p.vx * 0.22, dz = z - p.z - p.vz * 0.22, d = hyp(dx, dz), k = Math.min(1, d / 0.9); this.skate(p, d > 0.1 ? dx / d * k : 0, d > 0.1 ? dz / d * k : 0, sprint && d > 2, dt, scale); }
@@ -142,9 +143,9 @@ export class Hockey {
     p.x += p.vx * dt; p.z += p.vz * dt; if (p.state === 'save') { p.t += dt; if (p.t > 0.55) p.state = 'skate'; }
   }
   control(p, dt) {
-    const i = this.inputs[p.team], b = this.puck, has = b.holder === p;
+    const i = this.inputs[p.team]; if (i.slap) i.big = true; else if (i.shoot) i.big = false; const b = this.puck, has = b.holder === p;
     if (this.phase === 'live') {
-      if (has) { if (i.shoot) this.windup(p); else if (p.state === 'wind' && !i.shootHeld) { this.release(p, i.relT > 0 ? i.relT : p.t); i.relT = 0; } if (b.holder === p && i.cross) this.dekeMove(p); if (b.holder === p && i.pass) { this.pass(p, this.passTo(p, i.mx, i.mz)); return; } }
+      if (has) { if (i.shoot || i.slap) this.windup(p, i.slap); else if (p.state === 'wind' && !i.shootHeld) { this.release(p, i.relT > 0 ? i.relT : p.t); i.relT = 0; } if (b.holder === p && i.cross) this.dekeMove(p); if (b.holder === p && i.pass) { this.pass(p, this.passTo(p, i.mx, i.mz)); return; } }
       else if (b.pass?.to !== p) { const ours = this.star && !p.team && b.holder && !b.holder.team; if (i.shoot && !ours) this.check(p); if (i.pass) this.poke(p); if (i.cross && !ours) { const n = this.mates(p).filter((q) => q.state !== 'down').sort((x, y) => hyp(x.x - b.x, x.z - b.z) - hyp(y.x - b.x, y.z - b.z))[0]; if (n) { this.users[p.team] = n; return; } } }
     }
     if (b.pass?.to === p && !i.mx && !i.mz) return this.chase(p, dt); this.skate(p, i.mx, i.mz, i.sprint, dt);
@@ -166,7 +167,7 @@ export class Hockey {
       const g = this.goalies[s === 1 ? 1 : 0], line = Math.abs(g.x), x0 = px * s, x1 = b.x * s, at = (X) => { const f = clamp((X - x0) / (x1 - x0 || 1)); return [pz + (b.z - pz) * f, py + (b.y - py) * f]; };
       if (this.phase === 'live' && x0 < line && x1 >= line && g.state !== 'down') { // past the goalie?
         const [z, y] = at(line), dz = Math.abs(z - g.z), S = this.skill(g), sh = b.shot; if (dz < 1.15 && y < 1.75 && !(sh && sh.p.d.noBlock && sh.p.team !== g.team) && v > 1.5) {
-          const reach = clamp(1.4 - (dz - 0.45) / (0.95 * S.save)), k = (dz < 0.4 ? (y > 1.05 ? 0.94 : 0.99) : reach * 0.965) * clamp(1.26 - v * 0.0095, 0.86, 1.02) * (sh?.grade === 'perfect' ? 0.88 : 1);
+          const reach = clamp(1.4 - (dz - 0.45) / (0.95 * S.save)), k = (dz < 0.4 ? (y > 1.05 ? 0.94 : 0.99) : reach * 0.965) * clamp(1.26 - v * 0.0095, 0.86, 1.02) * (sh?.grade === 'perfect' ? 0.88 : 1) * (sh?.slap ? 0.86 : 1);
           if (this.rng() < k) { const on = Math.abs(z) < GW + 0.1; if (sh && sh.p.team !== g.team && !sh.on && on) { sh.on = true; this.shots[sh.p.team]++; sh.p.stats.sog++; sh.p.streak = 0; g.stats.sv++; } g.state = 'save'; g.t = 0; g.saveZ = Math.sign(z - g.z) || 1; this.emit('save', { p: g, on: sh?.p, v }); b.x = s * (line - 0.12); b.z = z; b.shot = b.pass = null; if (this.rng() < 0.5) { b.last = null; this.gain(g, 'save'); } else { b.vx = -s * (2 + this.rng() * 4.5); b.vz = (this.rng() - 0.5) * 9; b.vy = 0; b.free = 0.1; } return; }
         }
       }
@@ -204,5 +205,5 @@ export class Hockey {
     if (this.phase === 'live' && this.clock <= 0 && !(b.shot && b.shot.age < 1.2)) { this.emit('buzzer', { q: this.q }); if (this.q >= 3 && this.score[0] !== this.score[1]) return this.end(); this.phase = 'break'; this.phaseT = 3; b.shot = b.pass = null; }
   }
   end() { this.phase = 'over'; this.phaseT = 1e9; this.emit('over'); }
-  clear() { for (const i of this.inputs) i.shoot = i.pass = i.cross = false; }
+  clear() { for (const i of this.inputs) i.shoot = i.slap = i.pass = i.cross = false; }
 }
